@@ -207,6 +207,7 @@ textarea:focus{outline:none;border-color:var(--acc)}
 .bx li{margin:6px 0}
 .bmk{display:inline-flex;align-items:center;gap:8px;background:var(--butter);color:#2a201c;border:2px dashed #2a201c;border-radius:999px;padding:10px 18px;font:900 16px var(--body);text-decoration:none;cursor:grab}
 .note{background:var(--paper);border-radius:14px;padding:10px 14px;font-size:14px;color:var(--muted)}
+.bmkrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .synclist{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
 .synclist li{display:flex;justify-content:space-between;gap:10px;background:var(--paper);border-radius:12px;padding:8px 12px;font-size:14px;margin:0}
 .synclist small{color:var(--muted);font-weight:700}
@@ -922,13 +923,19 @@ function openSync() {
   $('#syncBx').innerHTML = `<button type="button" class="x" data-close aria-label="Close">✕</button>
    <h2>Get new saves</h2>
    <p>One tap per account, in Chrome on your laptop. It reads only your newest saves, stops at ones you already have, scrolls slowly like you would, and changes nothing on Instagram.</p>
-   <p><b>1.</b> Drag this button to your bookmarks bar (once):</p>
-   <p><a class="bmk" id="bmk" href="#" draggable="true">＋ Get new saves · ${esc(siteTag())}</a></p>
+   ${STANDALONE() ? `<p class="note">You're in the installed app window, which has no bookmarks bar. Open this site in a normal Chrome tab to add the button.</p>` : ''}
+   <p><b>1.</b> Put this button on your bookmarks bar (once). Can't see the bar? Press <b>Ctrl+Shift+B</b> (<b>⌘+Shift+B</b> on a Mac).</p>
+   <p class="bmkrow"><a class="bmk" id="bmk" href="#" draggable="true">＋ Get new saves · ${esc(siteTag())}</a><button type="button" class="pbtn" id="bmkCopy">📋 Can't drag? Copy it</button></p>
+   <div id="bmkHelp"></div>
    <ol start="2"><li>Open <b>instagram.com</b>, go to your profile → <b>Saved</b>.</li><li>Tap <b>＋ Get new saves</b> in the bookmarks bar. Your library opens in a tab and the new saves land there, already sorted.</li><li>Switch account with Instagram's own switcher and tap again. Repeat for each account.</li></ol>
    <p class="note">Your logins never leave Instagram. If a pop-up blocker asks, allow pop-ups for instagram.com. If the library ever moves to a new address, delete the old bookmark and drag this one again.</p>
    <h3 style="margin:16px 0 0;font:800 16px var(--body)">Last time per account</h3>
    <ul class="synclist">${META.accounts.filter(a => a !== 'netnuggets').map(a => `<li><span>@${esc(a)}</span><small>${sync[a] ? `${when(sync[a].t)} · ${sync[a].n} new` : 'not yet'}</small></li>`).join('')}</ul>`;
   const a = $('#bmk'); a.href = bookmarkletHref();
+  $('#bmkCopy').onclick = () => {   // for when dragging doesn't work: add it by hand from the bookmarks bar
+    copyNow(a.href);
+    $('#bmkHelp').innerHTML = `<div class="note"><b>Copied ✓ Now add it by hand:</b><ol type="a" style="margin:6px 0 0"><li>Right-click your bookmarks bar and choose <b>Add page…</b></li><li>Name: <b>Get new saves</b></li><li>Click in <b>URL</b>, paste with <b>Ctrl+V</b> (⌘+V on a Mac), then <b>Save</b>.</li></ol></div>`;
+  };
   a.addEventListener('click', e => { e.preventDefault(); toast('Drag this button onto your bookmarks bar, then use it on Instagram.'); });
   $('#syncDlg').showModal();
 }
@@ -993,7 +1000,7 @@ function copyNow(text) {
   const ta = document.createElement('textarea');
   ta.value = text; ta.readOnly = true; ta.setAttribute('aria-hidden', 'true');
   ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;font-size:16px';
-  ($('#menuDlg').open ? $('#menuBx') : document.body).appendChild(ta);
+  (document.querySelector('dialog[open] .bx') || document.body).appendChild(ta);   // inside an open dialog, or it can't be selected
   let ok = false;
   try { ta.focus({preventScroll: true}); ta.select(); ta.setSelectionRange(0, text.length); ok = document.execCommand('copy'); } catch (e) {}
   ta.remove();
