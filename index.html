@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fbf5ec">
+<title>Mini Saves</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-48.png" type="image/png" sizes="48x48">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mini Saves">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,500..900,0..100,0..1;1,9..144,500..900,0..100,0..1&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* STYLE LOCK (decided once, used everywhere)
+   Idea: a scrapbook of polaroids. Each save is a little photo pinned on a card tinted with its own cover colours.
+   Not a generic app: no purple gradients, no stock dashboard look. Warm paper, tomato, butter, cocoa ink.
+   Type: Fraunces (soft, wonky serif) for the logo and headings, Nunito for everything you read.
+   Motion: light. Cards rise in as you scroll, photos straighten on hover, a stamp pops when you tick. No video backgrounds.
+   Skimming: one swipeable row per category, big readable 4-7 word summaries, Stroll mode for one-at-a-time browsing. */
+:root{color-scheme:light dark;
+ --paper:light-dark(#fbf5ec,#16110e);--paper-2:light-dark(#f3e9dc,#201914);--card:light-dark(#fffdf9,#241c18);
+ --ink:light-dark(#2a201c,#f7ebe2);--muted:light-dark(#7a6a61,#bba89d);--line:light-dark(#eadccd,#382b25);
+ --tomato:light-dark(#e2523b,#ff6a52);--tomato-ink:light-dark(#b8321f,#ff8c78);--butter:#ffd65c;--butter-soft:light-dark(#fff1c2,#3a301c);
+ --try:light-dark(#e2523b,#ff6a52);--spots:light-dark(#14897b,#3cc9b6);--cart:light-dark(#c93a77,#ff72a9);--shelf:light-dark(#2f63cf,#86a8ff);--vibes:light-dark(#c97d06,#ffbd52);
+ --acc:var(--try);--shadow:light-dark(0 1px 0 #eadccd,0 1px 0 #0000);--lift:light-dark(0 16px 30px -14px #6b3b2a66,0 18px 36px -14px #000c);
+ --ease:cubic-bezier(.2,.8,.2,1);--r:18px;--display:"Fraunces",Georgia,serif;--body:"Nunito",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--body);overflow-x:clip;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+body[data-sec=try]{--acc:var(--try)}body[data-sec=spots]{--acc:var(--spots)}body[data-sec=cart]{--acc:var(--cart)}body[data-sec=shelf]{--acc:var(--shelf)}body[data-sec=vibes]{--acc:var(--vibes)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--butter);outline-offset:2px;border-radius:8px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+[hidden]{display:none!important}
+.logo{margin:0;font-family:var(--display);font-weight:800;font-variation-settings:"SOFT" 100,"WONK" 1,"opsz" 144;font-size:clamp(38px,6vw,64px);line-height:.95;letter-spacing:-.02em}
+.logo em{font-style:italic;color:var(--tomato);font-weight:700}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between;padding-block:clamp(22px,4vw,46px) 18px}
+.lede{margin:8px 0 0;color:var(--muted);font-weight:700}
+.lede b{color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 560px;justify-content:flex-end}
+.search{flex:1 1 170px;max-width:440px;display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:999px;padding:0 8px 0 18px;min-height:52px;box-shadow:var(--shadow);transition:border-color .2s}
+.search:focus-within{border-color:var(--acc)}
+.search svg{flex:none;width:19px;height:19px;color:var(--muted)}
+.search input{flex:1;border:0;background:none;font-weight:700;min-height:48px;outline:none}
+.search input::placeholder{color:var(--muted);font-weight:600}
+.search .clr{border:0;background:var(--paper-2);border-radius:999px;width:34px;height:34px;cursor:pointer;font-weight:900}
+.pbtn{display:inline-flex;align-items:center;gap:8px;border:2px solid var(--ink);background:var(--card);color:var(--ink);border-radius:999px;padding:0 18px;min-height:48px;font:800 15px var(--body);cursor:pointer;text-decoration:none;white-space:nowrap;box-shadow:3px 3px 0 var(--ink);transition:transform .15s var(--ease),box-shadow .15s}
+.pbtn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.pbtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.pbtn.hot{background:var(--butter);color:#2a201c;border-color:#2a201c;box-shadow:3px 3px 0 #2a201c}
+.ibtn{border:2px solid var(--line);background:var(--card);border-radius:999px;width:48px;height:48px;cursor:pointer;font:900 20px var(--body);display:grid;place-items:center}
+
+/* tabs */
+.tabs{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 86%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:2px solid var(--line)}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs .wrap::-webkit-scrollbar{display:none}
+.tab{--c:var(--try);flex:none;border:0;background:none;cursor:pointer;padding:12px 14px 10px;min-height:52px;display:flex;align-items:center;gap:8px;font:800 16px var(--body);color:var(--muted);position:relative}
+.tab i{font-style:normal;font-size:19px}
+.tab b{font:800 12px var(--body);background:var(--paper-2);color:var(--muted);border-radius:999px;padding:1px 8px}
+.tab::after{content:"";position:absolute;left:10px;right:10px;bottom:-2px;height:4px;border-radius:4px 4px 0 0;background:var(--c);transform:scaleX(0);transition:transform .25s var(--ease)}
+.tab[aria-selected=true]{color:var(--ink)}
+.tab[aria-selected=true]::after{transform:scaleX(1)}
+.tab[aria-selected=true] b{background:var(--c);color:#fff}
+.tab[data-tab=spots]{--c:var(--spots)}.tab[data-tab=cart]{--c:var(--cart)}.tab[data-tab=shelf]{--c:var(--shelf)}.tab[data-tab=vibes]{--c:var(--vibes)}
+
+/* filter bar */
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding-block:16px 4px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;flex:1 1 420px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:2px solid var(--line);cursor:pointer;background:var(--card);font:800 14px var(--body);border-radius:999px;padding:5px 14px;min-height:40px;display:flex;align-items:center;gap:6px}
+.chip i{font-style:normal;color:var(--muted);font-weight:800;font-size:12.5px}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip[aria-pressed=true] i{color:#fffc}
+.chip.new{border-style:dashed;border-color:var(--butter)}
+.side{display:flex;gap:8px;align-items:center}
+.seg{display:flex;background:var(--paper-2);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;font:800 13.5px var(--body);border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+select{font:800 13.5px var(--body);background:var(--paper-2);border:0;border-radius:999px;padding:9px 12px;min-height:40px}
+.count{color:var(--muted);font-weight:800;font-size:14px;margin:8px 0 4px;scroll-margin-top:80px}
+
+/* rows (one per category) */
+.row{margin:18px 0 8px}
+.row-h{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
+.row-h h2{margin:0;font:800 clamp(21px,2.6vw,27px)/1.1 var(--display);font-variation-settings:"SOFT" 100,"opsz" 48;letter-spacing:-.01em;display:flex;align-items:baseline;gap:8px}
+.row-h h2 small{font:800 13px var(--body);color:var(--muted)}
+.see{margin-left:auto;border:0;background:none;color:var(--acc);font:900 14px var(--body);cursor:pointer;min-height:40px;padding:0 4px;white-space:nowrap}
+@media (max-width:640px){.see-x{display:none}}
+.rail{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(150px,40vw,182px);gap:14px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:6px 4px 16px;margin:0 -4px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.rail .pc{scroll-snap-align:start}
+.morecard{display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:var(--r);background:none;cursor:pointer;font:800 15px var(--body);color:var(--acc);padding:12px;min-height:280px}
+.morecard b{display:block;font:800 30px var(--display)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:16px 14px;padding:6px 0 30px}
+@media(min-width:900px){.grid{grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}}
+.gh{grid-column:1/-1;margin:14px 0 0;font:800 23px var(--display);font-variation-settings:"SOFT" 100;display:flex;align-items:baseline;gap:8px}
+.gh small{font:800 13px var(--body);color:var(--muted)}
+
+/* polaroid card */
+.pc{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);transition:transform .28s var(--ease),box-shadow .28s var(--ease)}
+.pc:hover{transform:translateY(-4px);box-shadow:var(--lift)}
+.pc-top{position:relative;height:150px;display:grid;place-items:center;cursor:pointer;border:0;padding:0;width:100%;
+ background:linear-gradient(155deg,var(--c1),var(--c2))}
+:root[data-theme=dark] .pc-top,.dark-auto .pc-top{background:linear-gradient(155deg,color-mix(in oklab,var(--c1) 58%,#16110e),color-mix(in oklab,var(--c2) 50%,#16110e))}
+.pc-photo{width:86px;height:115px;border-radius:5px;background:#fffdf9 no-repeat center/cover;display:grid;place-items:center;font-size:34px;box-shadow:0 0 0 4px #fffdf9,0 12px 18px -8px #0007;transform:rotate(-3deg);transition:transform .35s var(--ease),filter .3s}
+.pc:nth-child(3n+2) .pc-photo{transform:rotate(2.5deg)}.pc:nth-child(3n) .pc-photo{transform:rotate(-1deg)}
+.pc:hover .pc-photo{transform:rotate(0) scale(1.05)}
+.pc-kind{position:absolute;top:9px;left:9px;font:900 10px var(--body);letter-spacing:.06em;text-transform:uppercase;background:#fffdf9e6;color:#2a201c;border-radius:999px;padding:2px 8px}
+.pc-new{position:absolute;top:9px;right:9px;font:900 10px var(--body);letter-spacing:.06em;text-transform:uppercase;background:var(--butter);color:#2a201c;border-radius:999px;padding:2px 8px}
+.pc-stamp{position:absolute;right:10px;bottom:12px;font:800 13px/1.2 var(--display);color:var(--acc);border:2.5px solid currentColor;background:#fffdf9f0;border-radius:9px;padding:1px 8px;transform:rotate(-12deg) scale(.4);opacity:0;transition:transform .35s var(--ease),opacity .2s;pointer-events:none}
+.pc.done .pc-stamp{opacity:1;transform:rotate(-12deg) scale(1)}
+.pc.done .pc-photo{filter:saturate(.45) brightness(1.04)}
+.pc.pop .pc-stamp{animation:pop .45s var(--ease)}
+@keyframes pop{0%{transform:rotate(-12deg) scale(1.9);opacity:0}100%{transform:rotate(-12deg) scale(1);opacity:1}}
+.pc-body{padding:11px 12px 2px;flex:1}
+.pc-title{all:unset;cursor:pointer;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:850 15px/1.3 var(--body);font-weight:800;overflow-wrap:anywhere}
+.pc-title:focus-visible{outline:3px solid var(--butter);border-radius:4px}
+.pc.done .pc-title{color:var(--muted)}
+.pc-meta{margin:6px 0 0;font:800 12px var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-meta .pin{color:var(--acc)}
+.pc-acts{display:flex;gap:6px;padding:8px 10px 10px}
+.tick{flex:1;border:2px solid var(--line);background:none;border-radius:999px;min-height:38px;font:800 13px var(--body);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+.tick[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.ig{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:999px;border:2px solid var(--line);color:inherit;text-decoration:none;font-weight:900}
+.pc.pre{opacity:0;transform:translateY(14px)}
+.pc.in{animation:rise .55s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* spots */
+.areas{padding-block:14px 0}
+.areas h2{margin:0;font:800 clamp(26px,3vw,32px) var(--display);font-variation-settings:"SOFT" 100,"WONK" 1}
+.areas>p{margin:2px 0 12px;color:var(--muted);font-weight:700}
+.agroup{margin:0 0 12px}
+.agroup h3{margin:0 0 6px;font:900 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stamps{display:flex;flex-wrap:wrap;gap:9px}
+.stamp{cursor:pointer;border:2px dashed var(--spots);color:var(--spots);background:var(--card);border-radius:999px;padding:6px 14px;font:800 15px var(--body);min-height:42px;display:flex;align-items:center;gap:6px}
+.stamp i{font-style:normal;font-size:12px;background:var(--paper-2);color:var(--ink);border-radius:999px;padding:0 7px}
+.stamp[aria-pressed=true]{background:var(--spots);color:#fff;border-style:solid}
+.stamp[aria-pressed=true] i{background:#fff3;color:#fff}
+.stamp.more{border-style:dotted;color:var(--muted);border-color:var(--muted)}
+.sounds{grid-column:1/-1;display:grid;gap:8px}
+.sounds a{display:flex;gap:10px;align-items:center;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:inherit;text-decoration:none;font-weight:800}
+.sounds small{color:var(--muted);font-weight:700}
+.moreb{grid-column:1/-1;justify-self:center;margin:8px auto 0;display:flex}
+.empty{padding:50px 0;text-align:center;color:var(--muted);font-weight:800}
+
+/* dialogs */
+dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-height:none}
+dialog::backdrop{background:#1b120d99;backdrop-filter:blur(3px)}
+.sheet{width:min(720px,100vw);margin:auto auto 0;max-height:94dvh}
+@media(min-width:760px){.sheet{margin:auto;max-height:90dvh}}
+.sh{background:var(--card);border-radius:24px 24px 0 0;overflow:auto;max-height:94dvh;box-shadow:0 -10px 40px #0005}
+@media(min-width:760px){.sh{border-radius:24px;max-height:90dvh}}
+.sheet[open] .sh{animation:up .35s var(--ease)}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sh-hero{position:relative;display:grid;place-items:center;padding:28px 16px 24px;background:linear-gradient(155deg,var(--c1),var(--c2))}
+.sh-photo{width:150px;height:200px;border-radius:8px;background:#fffdf9 no-repeat center/cover;display:grid;place-items:center;font-size:56px;box-shadow:0 0 0 6px #fffdf9,0 18px 30px -12px #0008;transform:rotate(-2deg)}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:999px;border:0;background:#fffdf9e6;color:#2a201c;font:900 18px var(--body);cursor:pointer}
+.sh-body{padding:18px 22px 24px}
+.kicker{margin:0;font:900 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
+.sh-title{margin:6px 0 4px;font:800 clamp(26px,4.5vw,34px)/1.08 var(--display);font-variation-settings:"SOFT" 100,"WONK" 1;letter-spacing:-.01em}
+.sh-sub{margin:0;color:var(--muted);font-weight:700}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;font-size:13px;font-weight:800}
+.tags span{background:var(--paper-2);border-radius:999px;padding:2px 10px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 4px}
+.acts .pbtn{min-height:46px}
+.acts .pbtn[aria-pressed=true]{background:var(--acc);border-color:var(--ink);color:#fff}
+.cap{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0 0;max-height:260px;overflow:auto;font-size:15px;background:var(--paper);border-radius:14px;padding:12px 14px}
+details summary{cursor:pointer;font:900 13px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-top:16px}
+textarea{width:100%;min-height:76px;margin-top:6px;background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:10px 12px;resize:vertical;font-size:16px}
+textarea:focus{outline:none;border-color:var(--acc)}
+.lbl{display:block;margin-top:16px;font:900 13px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.sh-nav{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+.sh-nav button{border:0;background:var(--paper-2);border-radius:999px;min-height:44px;padding:0 16px;font:800 14px var(--body);cursor:pointer}
+
+/* stroll */
+.stroll{width:100vw;height:100dvh;margin:0}
+.st{position:relative;height:100%;display:grid;place-items:center;padding:18px;background:linear-gradient(160deg,var(--c1),var(--c2));transition:background .5s}
+.st-card{width:min(420px,100%);background:var(--card);border-radius:26px;padding:22px 22px 18px;box-shadow:0 30px 60px -20px #000a;text-align:center;touch-action:pan-y;user-select:none}
+.st-card.go-l{animation:gol .28s ease-in forwards}.st-card.go-r{animation:gor .28s ease-in forwards}.st-card.come{animation:up .32s var(--ease)}
+@keyframes gol{to{transform:translateX(-120%) rotate(-8deg);opacity:0}}@keyframes gor{to{transform:translateX(120%) rotate(8deg);opacity:0}}
+.st-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font:900 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.st-head button{border:0;background:var(--paper-2);border-radius:999px;width:40px;height:40px;font:900 16px var(--body);cursor:pointer}
+.st-photo{width:min(190px,48vw);aspect-ratio:3/4;margin:6px auto 26px;border-radius:8px;background:#fffdf9 no-repeat center/cover;display:grid;place-items:center;font-size:64px;box-shadow:0 0 0 6px #fffdf9,0 20px 30px -14px #0009;transform:rotate(-2deg)}
+.st-title{margin:0;font:800 clamp(25px,6vw,31px)/1.08 var(--display);font-variation-settings:"SOFT" 100,"WONK" 1}
+.st-where{margin:8px 0 0;color:var(--muted);font-weight:800}
+.st-acts{display:flex;gap:8px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.st-acts .pbtn{min-height:46px;padding:0 14px}
+.st-hint{margin:12px 0 0;font-size:12.5px;color:var(--muted);font-weight:700}
+
+/* small dialogs */
+.box{width:min(560px,calc(100vw - 24px));margin:auto}
+.bx{background:var(--card);border-radius:24px;padding:22px 22px 20px;max-height:88dvh;overflow:auto;box-shadow:0 20px 60px #0006;position:relative}
+.bx h2{margin:0 0 6px;font:800 28px/1.1 var(--display);font-variation-settings:"SOFT" 100,"WONK" 1;padding-right:48px}
+.bx p,.bx li{font-weight:600}
+.bx ol{padding-left:22px;margin:10px 0}
+.bx li{margin:6px 0}
+.bmk{display:inline-flex;align-items:center;gap:8px;background:var(--butter);color:#2a201c;border:2px dashed #2a201c;border-radius:999px;padding:10px 18px;font:900 16px var(--body);text-decoration:none;cursor:grab}
+.note{background:var(--paper);border-radius:14px;padding:10px 14px;font-size:14px;color:var(--muted)}
+.synclist{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.synclist li{display:flex;justify-content:space-between;gap:10px;background:var(--paper);border-radius:12px;padding:8px 12px;font-size:14px;margin:0}
+.synclist small{color:var(--muted);font-weight:700}
+.menu-list{display:grid;gap:10px;margin-top:14px}
+.menu-list .pbtn{justify-content:flex-start;box-shadow:none;border-width:2px;border-color:var(--line)}
+.banner{position:sticky;top:54px;z-index:15;margin:10px 0 0;background:var(--butter);color:#2a201c;border-radius:14px;padding:10px 14px;font-weight:800;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:var(--lift)}
+.banner button{border:0;background:#2a201c;color:#fff;border-radius:999px;min-height:36px;padding:0 14px;font:800 13px var(--body);cursor:pointer}
+
+/* lock */
+.lock{min-height:100dvh;display:grid;place-items:center;padding:24px}
+.lock-card{width:min(440px,100%);background:var(--card);border:1px solid var(--line);border-radius:28px;padding:30px 26px;box-shadow:var(--lift);text-align:center}
+.lock-card p{color:var(--muted);font-weight:700}
+.lock-card form{display:flex;gap:8px;margin-top:16px}
+.lock-card input[type=password]{flex:1;border:2px solid var(--line);background:var(--paper);border-radius:999px;padding:0 18px;min-height:52px;font-weight:700;outline:none}
+.lock-card input[type=password]:focus{border-color:var(--tomato)}
+.lock-card label{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:12px;font-weight:700;color:var(--muted)}
+.err{color:var(--tomato-ink);font-weight:800;min-height:1.5em;margin:10px 0 0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:var(--paper);border-radius:999px;padding:12px 20px;font-weight:800;z-index:60;transition:.3s var(--ease);pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+footer{border-top:2px solid var(--line);margin-top:20px;padding-block:18px 36px;color:var(--muted);font-size:14px;font-weight:600}
+@media(max-width:640px){#syncBtn{display:none!important}.tools{justify-content:stretch}.search{flex-basis:100%;max-width:none}.tools .pbtn{flex:1;justify-content:center}.side{width:100%;justify-content:space-between}.pc-top{height:136px}.pc-photo{width:78px;height:104px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pc.pre{opacity:1;transform:none}}
+</style>
+</head>
+<body data-sec="try">
+<main class="lock" id="lock" hidden>
+ <div class="lock-card">
+  <h1 class="logo"><em>Mini</em> Saves</h1>
+  <p>Your private library of saved posts is locked. Type your library passphrase to open it on this device.</p>
+  <form id="lockForm" autocomplete="on">
+   <input type="text" name="username" value="mini-saves-library" autocomplete="username" hidden>
+   <input id="pass" type="password" name="password" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase" required>
+   <button class="pbtn hot" type="submit">Unlock</button>
+  </form>
+  <label><input type="checkbox" id="remember" checked> Remember on this device</label>
+  <p class="err" id="lockErr" role="alert"></p>
+ </div>
+</main>
+
+<div id="app" hidden>
+<header class="wrap top">
+ <div>
+  <h1 class="logo"><em>Mini</em> Saves</h1>
+  <p class="lede" id="lede">Opening your scrapbook…</p>
+ </div>
+ <div class="tools">
+  <label class="search" for="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Try: ai, UI, claude skills, Bandra café…" autocomplete="off" aria-label="Search your saves"><button type="button" class="clr" id="qclr" aria-label="Clear search" hidden>✕</button></label>
+  <button type="button" class="pbtn hot" id="strollBtn">🎲 Stroll</button>
+  <button type="button" class="pbtn" id="syncBtn" hidden>＋ Get new saves</button>
+  <button type="button" class="pbtn" id="installBtn" hidden>📲 Install app</button>
+  <button type="button" class="ibtn" id="menuBtn" aria-label="Backup, devices and theme">⋯</button>
+ </div>
+</header>
+<nav class="tabs" aria-label="Sections"><div class="wrap" id="tabs" role="tablist"></div></nav>
+<main class="wrap">
+ <div id="bannerSlot"></div>
+ <section class="areas" id="areas" hidden></section>
+ <div class="bar" id="bar">
+  <div class="chips" id="chips"></div>
+  <div class="side">
+   <div class="seg" id="seg" role="group" aria-label="Show">
+    <button type="button" data-s="all" aria-pressed="true">All</button><button type="button" data-s="todo" aria-pressed="false">To do</button><button type="button" data-s="done" aria-pressed="false">Done</button>
+   </div>
+   <select id="acct" aria-label="Account"><option value="all">All accounts</option></select>
+  </div>
+ </div>
+ <p class="count" id="count"></p>
+ <div id="list"></div>
+ <p class="empty" id="empty" hidden></p>
+</main>
+<footer><div class="wrap" id="foot"></div></footer>
+</div>
+
+<dialog class="sheet" id="sheet" aria-label="Save details"><div class="sh" id="sh"></div></dialog>
+<dialog class="stroll" id="stroll" aria-label="Stroll through your saves"><div class="st" id="st"></div></dialog>
+<dialog class="box" id="syncDlg" aria-label="Get new saves"><div class="bx" id="syncBx"></div></dialog>
+<dialog class="box" id="menuDlg" aria-label="Backup, devices and theme"><div class="bx" id="menuBx"></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="restoreFile" accept="application/json,.json" hidden>
+
+<script>
+// In-browser copy of scripts/classify.py + scripts/gist.py (auto summary), used to sort brand-new saves on the device.
+function makeSorter(D) {
+  const RULES = D.rules.map(([c, w, p]) => [c, w, new RegExp(p, 'gi')]);
+  const BUY = D.buySub.map(([c, w, p]) => [c, w, new RegExp(p, 'gi')]);
+  const AREAS = D.areas.map(([p, d, g]) => [new RegExp(p, 'i'), d, g]);
+  const CAT_SECTION = {};
+  for (const [s, v] of Object.entries(D.sections)) for (const c in v.cats) CAT_SECTION[c] = s;
+  const STOP_END = new Set(D.stopEnd);
+  const PLACE5 = ['eat', 'shop', 'trip', 'do', 'exp'];
+  const count = (rx, s) => { rx.lastIndex = 0; const m = s.match(rx); return m ? m.length : 0; };
+  const occ = (s, e) => s.split(e).length - 1;
+  const letters = s => s.replace(/[^\p{L}\p{M}]+/gu, '');
+  const titleCase = s => s.toLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  const upperShare = s => { const l = s.replace(/[^A-Za-z]/g, ''); return l.length ? [...l].filter(c => c >= 'A' && c <= 'Z').length / l.length : 0; };
+  const trimSet = (s, set) => { const re = new RegExp('^[' + set + ']+|[' + set + ']+$', 'g'); return s.replace(re, ''); };
+
+  function cleanCaption(cap) {
+    let t = (cap || '').trim();
+    if (/^Photo (?:shared )?by /.test(t) && !t.includes('\n')) t = '';
+    t = t.replace(/\[[^\]]{60,}\]/g, '').replace(/\{[^}]{30,}\}/g, '').replace(/\([^)]{80,}\)/g, '');
+    const lines = [];
+    for (const ln of t.split('\n')) {
+      const s = ln.trim();
+      if (!s || /^[.\-–—•·_~*]+$/.test(s)) continue;
+      const ws = s.split(/\s+/), tags = ws.filter(w => w.startsWith('#'));
+      if (ws.length && tags.length >= Math.max(1, ws.length * 0.6)) continue;
+      lines.push(s);
+    }
+    return lines.join('\n').replace(/(#[\p{L}\p{N}_]+\s*){3,}$/u, '').trim();
+  }
+  function ownerFromAlt(cap) {
+    const m = /^Photo (?:shared )?by (.+?) (?:on ([A-Z][a-z]+ \d{1,2}, \d{4})|in )/.exec(cap || '');
+    return m ? m[1].split(' | ')[0].split(' || ')[0].trim().slice(0, 40) : '';
+  }
+  function makeTitle(kind, cap, clean) {
+    const owner = ownerFromAlt(cap);
+    if (owner && !clean) return (kind === 'carousel' ? 'Carousel by ' : 'Post by ') + owner;
+    for (const ln of clean.split('\n')) {
+      let s = ln.replace(/^(follow|credits?|video credits?)\b.*/i, '').trim();
+      s = s.replace(/\s*#[\p{L}\p{N}_]+/gu, '').trim();
+      s = s.replace(/^[↓⬇️\s]*read more[↓⬇️\s]*$/iu, '').trim();
+      if (s.replace(/[^\p{L}\p{N}]+/gu, '').length < 3) continue;
+      s = trimSet(s.split(/\s+(?:Program:|COOKING TIME|Cooking Time|PREP TIME|Prep Time|Ingredients|INGREDIENTS)/)[0], ' |:\\-');
+      const l = s.replace(/[^A-Za-z]/g, '');
+      if (l.length > 3 && upperShare(s) > 0.8) s = titleCase(s);
+      const cps = [...s];
+      if (cps.length > 72) { const cut = cps.slice(0, 72).join(''); s = cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) + '…' : cut + '…'; }
+      return s;
+    }
+    return '';
+  }
+  function detectAreas(text) {
+    let found = [];
+    for (const [rx, d, g] of AREAS) if (rx.test(text) && !found.some(f => f[0] === d && f[1] === g)) found.push([d, g]);
+    if (found.some(([d, g]) => g === 'Mumbai' && d !== 'Mumbai')) found = found.filter(([d]) => d !== 'Mumbai');
+    if (found.some(([, g]) => g === 'Mumbai' || g === 'Around Mumbai')) found = found.filter(([, g]) => g !== 'Abroad');
+    return found;
+  }
+  function placeName(cap) {
+    for (const p of [/📍\s*@?([^,\n(]{3,40})/iu, /(?:Location|Place|Address)\s*[-:–]\s*@?([^\n,]{3,40})/i, /\bat @([\w.]+)/i]) {
+      const m = p.exec(cap || '');
+      if (m) { const v = trimSet(m[1], ' .\\-–'); if (v) return v; }
+    }
+    return '';
+  }
+  function classify(cap) {
+    const text = cap || '', clean = cleanCaption(text), scores = {};
+    const low = text.toLowerCase().replace(/#(?:viral\w*|trending\w*|explore\w*|fyp\w*|foryou\w*|reels?\w*|instagood|instadaily|instagram\w*|reach\w*|views)\b/g, ' ');
+    for (const [c, w, rx] of RULES) { const n = count(rx, low); if (n) scores[c] = (scores[c] || 0) + w * Math.min(n, 4); }
+    const nf = D.foodEmoji.reduce((a, e) => a + occ(text, e), 0), nl = D.laughEmoji.reduce((a, e) => a + occ(text, e), 0);
+    if (nl) scores.fun = (scores.fun || 0) + Math.min(nl, 3);
+    if (nf) scores.eat = (scores.eat || 0) + 2 * Math.min(nf, 3);
+    let areas = [];
+    const add = list => { for (const a of list) if (!areas.some(x => x[0] === a[0] && x[1] === a[1])) areas.push(a); };
+    add(detectAreas(clean.replace(/[#@][\p{L}\p{N}_.]+/gu, ' ')));
+    if (!areas.length) add(detectAreas([...text.matchAll(/#([\p{L}\p{N}_]+)/gu)].map(m => m[1]).join(' ')));
+    if (areas.some(([d, g]) => g === 'Mumbai' && d !== 'Mumbai')) areas = areas.filter(([d]) => d !== 'Mumbai');
+    if (areas.length && PLACE5.some(c => c in scores)) for (const c of PLACE5) if (c in scores) scores[c] += 3;
+    let cat = 'aesthetic', best = -Infinity;
+    for (const [c, v] of Object.entries(scores)) if (v > best) { best = v; cat = c; }
+    return {cat, scores, areas, clean};
+  }
+  function buySub(cap, owner) {
+    const text = (cap || '').toLowerCase() + ' ' + (owner || '').toLowerCase(), sc = {};
+    for (const [c, w, rx] of BUY) { const n = count(rx, text); if (n) sc[c] = (sc[c] || 0) + w * Math.min(n, 4); }
+    let cat = 'buy', best = -Infinity;
+    for (const [c, v] of Object.entries(sc)) if (v > best) { best = v; cat = c; }
+    return cat;
+  }
+  // ---- 4-7 word summary from the caption (same rules as gist.py's auto_gist)
+  const EMOJI = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\u{E0000}-\u{E007F}\u2190-\u21FF\u2B00-\u2BFF\u2300-\u23FF\u2600-\u27BF\u3030\u303D\u3297\u3299]+/gu;
+  const CTA = /^(comment|dm|follow|save|share|tag|like|subscribe|click|tap|send this|send it|check out|watch till|wait for it|turn on|credits?\b|cr\b|tt\b|via\b|repost|ib\b|link in bio|use code|shop now|order now|available|follow for)/i;
+  const JUNK = /^(pov|ib|cr|tt|ad|collab|repost|reels?|fyp|explore|viral|trending|part \d+|day \d+|ep\.? ?\d+)$/i;
+  const LEAD = /^(here'?s|here are|this is|these are|did you know( that)?|save this( for later)?|psa|reminder|note to self|okay so|ok so|so|guys|hey guys|hi guys|ladies|girls|friends)[\s:,!.-]+/i;
+  const words = s => s.match(/\S+/g) || [];
+  const cleanText = t => (t || '').replace(/https?:\/\/\S+|www\.\S+|\S+\.(com|in|xyz|co)\b\S*/g, ' ').replace(/[@#][\p{L}\p{N}_.]+/gu, ' ').replace(EMOJI, ' ').replace(/[*_~`|]+/g, ' ').replace(/[ \t]+/g, ' ');
+  function shorten(s, hi = 7) {
+    s = trimSet(trimSet(s.trim(), ' \\-–—:|•>"\'“”‘’.,!?').replace(LEAD, ''), ' \\-–—:|•>"\'“”‘’.,');
+    let w = words(s);
+    if (w.length > hi) { w = w.slice(0, hi); while (w.length > 3 && STOP_END.has(w[w.length - 1].toLowerCase().replace(/[,.;:!?]+$/, ''))) w.pop(); }
+    let out = trimSet(w.join(' '), ' ,;:\\-–—').replace(/\s+([,.!?])/g, '$1');
+    if (out && out[0] !== out[0].toUpperCase() && out[0] === out[0].toLowerCase()) out = out[0].toUpperCase() + out.slice(1);
+    if (out.replace(/[^A-Za-z]/g, '').length > 4 && upperShare(out) > 0.7) out = titleCase(out);
+    return out;
+  }
+  function autoGist(cat, clean, owner, place) {
+    const parts = [];
+    for (const ln of cleanText(clean).split(/\n|(?<=[.!?])\s+/)) {
+      const s = trimSet(ln, ' \\-–—:|•>"\'“”‘’.,');
+      if (!s || CTA.test(s) || JUNK.test(s) || letters(s).length < 3) continue;
+      parts.push(s);
+    }
+    let best = parts.find(s => words(s).length >= 3) || '';
+    if (!best && parts.length) { best = parts[0]; if (words(best).length < 3 && parts.length > 1) best = best + ': ' + parts[1]; }
+    let g = best ? shorten(best) : '';
+    if (words(g).length < 2) {
+      const noun = D.catNoun[cat] || 'Saved post';
+      g = shorten(place ? `${noun}: ${place}` : owner ? `${noun} from ${owner}` : `${noun}, no caption`, 8);
+    }
+    return g;
+  }
+  function sortNew({code, kind, cap, acct, th}) {
+    const r = classify(cap), owner = ownerFromAlt(cap), place = placeName(cap);
+    let cat = r.cat;
+    if (cat === 'buy') cat = buySub(cap, owner);
+    return {
+      id: code, k: kind || 'post', s: CAT_SECTION[cat], c: cat, a: r.areas.map(a => a[0]), gr: r.areas.map(a => a[1]),
+      g: autoGist(cat, r.clean, owner, place), t: makeTitle(kind, cap, r.clean), p: place, x: r.clean.slice(0, 2200),
+      ac: [acct], co: [], sp: null, o: owner, h: '', th: th || '', nw: Date.now(),
+    };
+  }
+  return {sortNew, classify, buySub, autoGist, cleanCaption, makeTitle, placeName, ownerFromAlt};
+}
+if (typeof module !== 'undefined') module.exports = makeSorter;
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const TABS = [['try', 'Try Jar', '🫙'], ['spots', 'Spots', '📍'], ['cart', 'Added to Cart', '🛍️'], ['shelf', 'Knowledge Shelf', '📚'], ['vibes', 'Just Vibes', '✨']];
+const EMO = {eat: '🍜', shop: '🛍️', trip: '🧳', cook: '🍳', ai: '🤖', auto: '⚙️', hack: '💡', skill: '🎨', glow: '💪', recreate: '📸', content: '🎬', watch: '🍿', home: '🏡',
+  wear: '👗', beauty: '💄', jewel: '💍', gadget: '🔌', gift: '🎁', buy: '🛒', do: '🎟️', exp: '🎢', sales: '📈', growth: '🌱', biz: '💼', mind: '🧠', health: '🩺',
+  work: '💻', know: '📖', fun: '😂', music: '🎧', aesthetic: '🌸', nostalgia: '📼'};
+const GROUPS = ['Mumbai', 'Around Mumbai', 'India', 'Abroad'];
+const KIND = {reel: 'Reel', carousel: 'Carousel', photo: 'Photo', video: 'Video', post: 'Post'};
+const LS = 'saved-sorted-v1', LS_KEY = 'ss-key-v1', LS_SYNC = 'ss-sync-v1', LS_THEME = 'ss-theme', LS_BACKUP = 'ss-backup-v1', LS_NUDGE = 'ss-nudge-v1';
+const NEW_DAYS = 14, LIM = 48, ROW = 12;
+let CATSEC = {}, BUILD = '', ITEMS = [], BYID = new Map(), META = null, SPOT = new Set(), CATNAME = {}, MODE = 'plain', KEY = null, SORTER = null, col = null, READY = false;
+const ADDED = new Set();
+let state = {}; try { state = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { state = {}; }
+const view = {tab: 'try', cat: 'all', area: 'all', status: 'all', acct: 'all', q: '', lim: LIM};
+const openGroups = new Set();
+let CURRENT = [];
+const saveLocal = () => { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} };
+const isDone = it => !!(state[it.id] && state[it.id].d);
+const isNew = it => it.nw && Date.now() - it.nw < NEW_DAYS * 864e5;
+const doneLabel = it => SPOT.has(it.c) ? (it.s === 'cart' ? 'Done it' : 'Been there') : ({try: 'Tried it', cart: 'Got it', shelf: 'Learned it', vibes: 'Loved it'})[it.s] || 'Done';
+const inTab = (it, t) => t === 'spots' ? SPOT.has(it.c) : it.s === t;
+const titleOf = it => it.g || it.t || (CATNAME[it.c] + ' ' + (KIND[it.k] || '').toLowerCase());
+const igUrl = it => 'https://www.instagram.com/p/' + encodeURIComponent(it.id) + '/';
+const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function toast(t, ms = 3200) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), ms); }
+const b64 = { enc: u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); },
+  dec: s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; } };
+const gunzip = async u8 => new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+
+// ---------- thumbnails (sprites, decrypted on demand when locked)
+const SPR = {};
+function sprUrl(i) {
+  if (MODE === 'plain') return `thumbs_${i}.jpg`;
+  if (typeof SPR[i] === 'string') return SPR[i];
+  if (!SPR[i]) SPR[i] = loadSprite(i);
+  return '';
+}
+async function loadSprite(i) {
+  try {
+    const buf = new Uint8Array(await (await fetch(`t${i}.bin?v=${BUILD}`)).arrayBuffer());
+    const jpg = await crypto.subtle.decrypt({name: 'AES-GCM', iv: buf.slice(0, 12)}, KEY, buf.slice(12));
+    const url = URL.createObjectURL(new Blob([jpg], {type: 'image/jpeg'}));
+    SPR[i] = url;
+    document.querySelectorAll(`[data-sp="${i}"]`).forEach(el => el.style.backgroundImage = `url(${url})`);
+    return url;
+  } catch (e) { SPR[i] = null; return ''; }
+}
+function photoStyle(it) {
+  if (it.th) return ` style="background-image:url('${esc(it.th)}')"`;
+  if (!it.sp) return '';
+  const p = it.sp[1], C = META.sprite.cols, R = META.sprite.rows, c = p % C, r = Math.floor(p / C), u = sprUrl(it.sp[0]);
+  return ` data-sp="${it.sp[0]}" style="background-size:${C * 100}% ${R * 100}%;background-position:${(c / (C - 1) * 100).toFixed(3)}% ${(r / (R - 1) * 100).toFixed(3)}%;${u ? `background-image:url(${u})` : ''}"`;
+}
+const tint = it => { const c = it.cl || ['#f3e7d8', '#e6d3bd']; return `--c1:${c[0]};--c2:${c[1]}`; };
+
+// ---------- search (same engine as before: whole words for short terms, word-starts for longer ones, synonyms, rarer words count more)
+const STOP = new Set('the a an on in of for to and or with my me i is are am how what about that this some any from by at it its do does show find give all want need get please related reel reels post posts saved save'.split(' '));
+const SYN = {
+  ai: ['ai', 'a.i', 'artificial intelligence', 'chatgpt', 'gpt', 'claude', 'gemini', 'openai', 'llm', 'genai', 'midjourney', 'copilot', 'perplexity', 'deepseek', 'grok', 'claudeai', 'aitools', 'ai tool', 'ai agent', 'notebooklm', 'heygen', 'higgsfield'],
+  ui: ['ui', 'ux', 'uiux', 'ui/ux', 'user interface', 'figma', 'framer', 'webflow', 'frontend', 'front-end', 'web design', 'webdesign', 'app design', 'landing page', 'website design'],
+  claude: ['claude', 'claudeai', 'anthropic'], gpt: ['gpt', 'chatgpt', 'openai'], chatgpt: ['chatgpt', 'gpt', 'openai'],
+  automation: ['automation', 'automate', 'automated', 'n8n', 'zapier', 'make.com', 'workflow'], automate: ['automation', 'automate', 'n8n', 'zapier', 'workflow'],
+  website: ['website', 'web site', 'landing page', 'webflow', 'framer', 'wordpress', 'wix', 'web design'], landing: ['landing page', 'landingpage', 'landing pages'],
+  edit: ['edit', 'editing', 'capcut', 'lightroom', 'premiere', 'transition'], editing: ['edit', 'editing', 'capcut', 'lightroom', 'transition'],
+  cafe: ['cafe', 'café', 'coffee', 'bakery', 'bistro'], food: ['food', 'cafe', 'café', 'restaurant', 'foodie', 'dessert', 'eat'],
+  recipe: ['recipe', 'cook', 'how to make', 'ingredients'], workout: ['workout', 'exercise', 'gym', 'glute', 'abs', 'yoga', 'pilates', 'fitness'],
+  outfit: ['outfit', 'ootd', 'styling', 'fit check', 'look'], skincare: ['skincare', 'skin care', 'serum', 'sunscreen', 'moisturi', 'spf'],
+  travel: ['travel', 'trip', 'itinerary', 'vacation', 'holiday', 'getaway'], money: ['money', 'finance', 'invest', 'wealth', 'income', 'savings'],
+  job: ['job', 'jobs', 'career', 'hiring', 'interview', 'resume'], meme: ['meme', 'funny', 'relatable'], song: ['song', 'music', 'audio'],
+  video: ['video', 'videos', 'reel', 'reels'], prompt: ['prompt', 'prompts', 'prompting'], app: ['app', 'apps', 'application'],
+  web: ['web', 'webdesign', 'website', 'websites', 'web app', 'webapp', 'web dev', 'webflow', 'web3'],
+};
+const SYN_SOFT = {
+  ui: ['website', 'websites', 'app ui', 'apps', 'portfolio', 'vibe-coded', 'vibe coded', 'vibe coding', 'readymag', 'canva code', 'scroll effect', 'font', 'fonts', 'design'],
+  ux: ['website', 'websites', 'user test', 'ui'], landing: ['website', 'websites', 'web design', 'portfolio'],
+  design: ['ui', 'ux', 'website', 'websites', 'canva', 'font', 'fonts', 'layout', 'carousel'],
+};
+const SOFT_CATS = new Set(['ai', 'auto', 'content', 'skill', 'growth', 'sales', 'work', 'hack', 'biz', 'know']);
+const esc_re = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function termRe(t, soft) {
+  if (soft && !SYN_SOFT[t]) return null;
+  let alts = soft ? [...SYN_SOFT[t]] : SYN[t] ? [...SYN[t]] : [t];
+  if (!soft && !SYN[t] && t.length > 4 && t.endsWith('s')) alts.push(t.slice(0, -1));
+  if (!soft && !SYN[t] && !alts.includes(t)) alts.push(t);
+  const parts = alts.map(a => { const e = esc_re(norm(a)).replace(/\s+/g, '[\\s_-]*'); return a.length <= 3 && !/\s/.test(a) ? e + '(?![a-z0-9])' : e; });
+  return new RegExp('(?:^|[^a-z0-9])(?:' + parts.join('|') + ')');
+}
+let SRCH = {q: null, n: 0, map: new Map()};
+function runSearch() {
+  if (SRCH.q === view.q && SRCH.n === ITEMS.length) return SRCH.map;
+  SRCH = {q: view.q, n: ITEMS.length, map: new Map()};
+  const raw = view.q.split(/[\s,/+&]+/).filter(Boolean), kept = [];
+  for (let i = 0; i < raw.length; i++) { kept.push(raw[i]); if (SYN[raw[i]] && SYN[raw[i]].includes(raw[i] + ' ' + raw[i + 1])) i++; }
+  const terms = [...new Set(kept.filter(w => !STOP.has(w)))];
+  if (!terms.length) return SRCH.map;
+  const W = [['_g', 5], ['_a', 4], ['_t', 3], ['_c', 3], ['_x', 1.2], ['_o', 1]];
+  const per = terms.map(t => {
+    const re = termRe(t), soft = termRe(t, true), hit = new Map();
+    for (const it of ITEMS) {
+      let best = 0;
+      for (const [f, w] of W) if (w > best && re.test(it[f])) best = w;
+      if (!best && soft && SOFT_CATS.has(it.c) && (soft.test(it._g) || soft.test(it._t))) best = 0.8;
+      if (best) hit.set(it.id, best);
+    }
+    return hit;
+  });
+  const N = ITEMS.length, idf = per.map(h => Math.log(1 + N / (1 + h.size))), total = idf.reduce((a, b) => a + b, 0);
+  for (const it of ITEMS) {
+    let got = 0, sc = 0;
+    per.forEach((h, k) => { const w = h.get(it.id); if (w) { got += idf[k]; sc += idf[k] * w; } });
+    if (got >= total * 0.6 - 1e-9) SRCH.map.set(it.id, sc);
+  }
+  return SRCH.map;
+}
+function indexItem(it) {
+  return Object.assign(it, {_g: ' ' + norm(it.g || ''), _a: ' ' + norm(it.a.join(' ') + ' ' + (it.p || '')), _t: ' ' + norm((it.t || '') + ' ' + (it.h || '')),
+    _c: ' ' + norm([CATNAME[it.c], META.sections[it.s] ? META.sections[it.s].name : '', (it.co || []).join(' ')].join(' ')), _x: ' ' + norm(it.x), _o: ' ' + norm((it.o || '') + ' ' + it.ac.join(' '))});
+}
+
+// ---------- rendering
+function passes(it, ignoreStatus) {
+  if (view.acct !== 'all' && !it.ac.includes(view.acct)) return false;
+  if (!ignoreStatus) { const d = isDone(it); if (view.status === 'todo' && d) return false; if (view.status === 'done' && !d) return false; }
+  return true;
+}
+const order = (a, b) => ((b.nw || 0) - (a.nw || 0)) || (isDone(a) - isDone(b));
+function where(it, inRow) {
+  const area = it.a && it.a.length ? it.a.slice(0, 2).join(', ') : '';
+  if (inRow) return area ? `<span class="pin">📍 ${esc(area)}</span>` : it.o ? 'by ' + esc(it.o) : '@' + esc(it.ac[0]);
+  return `${EMO[it.c] || ''} ${esc(CATNAME[it.c] || '')}${area ? ` · <span class="pin">📍 ${esc(area)}</span>` : ''}`;
+}
+const noPic = it => !it.th && !it.sp ? (EMO[it.c] || '🔖') : '';
+function card(it, inRow) {
+  const d = isDone(it);
+  return `<article class="pc${d ? ' done' : ''}" data-id="${esc(it.id)}" style="${tint(it)}">
+  <button type="button" class="pc-top" data-act="open" tabindex="-1" aria-hidden="true"><span class="pc-photo"${photoStyle(it)}>${noPic(it)}</span><span class="pc-kind">${esc(KIND[it.k] || 'Post')}</span>${isNew(it) ? '<span class="pc-new">New</span>' : ''}<span class="pc-stamp">${esc(doneLabel(it))}</span></button>
+  <div class="pc-body"><h3 style="margin:0"><button type="button" class="pc-title" data-act="open">${esc(titleOf(it))}</button></h3><p class="pc-meta">${where(it, inRow)}</p></div>
+  <div class="pc-acts"><button type="button" class="tick" data-act="done" aria-pressed="${d}">${d ? '✓ ' : ''}${esc(doneLabel(it))}</button><a class="ig" href="${igUrl(it)}" target="_blank" rel="noopener" aria-label="Open on Instagram" title="Open on Instagram">↗</a></div>
+ </article>`;
+}
+function chip(id, label, n, on, cls = '') { return `<button type="button" class="chip ${cls}" data-cat="${esc(id)}" aria-pressed="${on}">${label} <i>${n}</i></button>`; }
+const SOUNDS = () => (META.audio || []).filter(a => view.acct === 'all' || a.ac === view.acct);
+const soundRow = a => a.id ? `<a href="https://www.instagram.com/reels/audio/${esc(a.id)}/" target="_blank" rel="noopener">♪ ${esc(a.t)} <small>${esc(a.by)} · ${esc(a.d)} · @${esc(a.ac)}</small></a>` : `<a>♪ ${esc(a.t)} <small>${esc(a.by)} · ${esc(a.d)} · @${esc(a.ac)}</small></a>`;
+const moreBtn = left => `<button type="button" class="pbtn moreb" data-more="1">Show ${Math.min(left, LIM)} more <small style="color:var(--muted)">(${left} left)</small></button>`;
+const rowHtml = (key, label, its) => { const ai = key === 'new' && MODE === 'locked' && pendingAI().length > 0; return `<section class="row"><div class="row-h"><h2>${label} <small>${its.length}</small></h2>${ai ? `<button type="button" class="see" data-claude="1">✨ Sort with Claude</button>` : ''}${its.length > 4 ? `<button type="button" class="see${ai ? ' see-x' : ''}" data-see="${esc(key)}"${ai ? ' style="margin-left:0"' : ''}>See all →</button>` : ''}</div>
+  <div class="rail">${its.slice(0, ROW).map(it => card(it, true)).join('')}${its.length > ROW ? `<button type="button" class="morecard" data-see="${esc(key)}"><span><b>+${its.length - ROW}</b>See all</span></button>` : ''}</div></section>`; };
+
+function render() {
+  if (!READY) return;
+  const searching = !!view.q;
+  document.body.dataset.sec = searching ? 'try' : view.tab;
+  $('#tabs').innerHTML = TABS.map(([k, n, e]) => `<button type="button" class="tab" role="tab" data-tab="${k}" aria-selected="${!searching && view.tab === k}"><i aria-hidden="true">${e}</i>${n}<b>${ITEMS.filter(it => inTab(it, k) && passes(it, true)).length}</b></button>`).join('');
+  const hits = searching ? runSearch() : null;
+  let pool = searching ? ITEMS.filter(it => hits.has(it.id) && passes(it)) : ITEMS.filter(it => inTab(it, view.tab) && passes(it));
+  let sndPool = [], html = '', mode = 'grid';
+  const areasEl = $('#areas');
+  if (!searching && view.tab === 'spots') {
+    const cnt = {}, grp = {};
+    for (const it of pool) { const as = it.a.length ? it.a : ['Not tagged']; as.forEach((a, i) => { cnt[a] = (cnt[a] || 0) + 1; grp[a] = it.a.length ? (it.gr && it.gr[i]) || 'Abroad' : 'Other'; }); }
+    if (view.area !== 'all' && !cnt[view.area]) view.area = 'all';
+    const stamp = (a, n, lab) => `<button type="button" class="stamp" data-area="${esc(a)}" aria-pressed="${view.area === a}">${lab || '📍 ' + esc(a)} <i>${n}</i></button>`;
+    areasEl.innerHTML = `<h2>Where to?</h2><p>Tap an area to see every place you saved there.</p><div class="agroup"><div class="stamps">${stamp('all', pool.length, '🗺️ All spots')}</div></div>` +
+      [...GROUPS, 'Other'].map(g => { const as = Object.keys(cnt).filter(a => grp[a] === g).sort((x, y) => cnt[y] - cnt[x] || x.localeCompare(y)); if (!as.length) return '';
+        const all = openGroups.has(g) || as.length <= 9; let vis = all ? as : as.slice(0, 8); if (!all && view.area !== 'all' && as.includes(view.area) && !vis.includes(view.area)) vis = [...vis, view.area];
+        return `<div class="agroup"><h3>${g === 'Other' ? 'Area not mentioned' : esc(g)}</h3><div class="stamps">${vis.map(a => stamp(a, cnt[a])).join('')}${all ? '' : `<button type="button" class="stamp more" data-grp="${esc(g)}">+${as.length - vis.length} more</button>`}</div></div>`; }).join('');
+    areasEl.hidden = false;
+    $('#chips').innerHTML = '';
+    if (view.area !== 'all') pool = pool.filter(it => view.area === 'Not tagged' ? !it.a.length : it.a.includes(view.area));
+    pool.sort(order);
+    const byCat = {}; for (const it of pool) (byCat[it.c] = byCat[it.c] || []).push(it);
+    const cats = META.placeCats.filter(c => byCat[c]);
+    if (view.area === 'all') { mode = 'rows'; html = cats.map(c => rowHtml(c, `${EMO[c] || ''} ${esc(CATNAME[c])}`, byCat[c])).join(''); CURRENT = cats.flatMap(c => byCat[c].slice(0, ROW)); }
+    else { let left = view.lim; html = cats.map(c => { if (left <= 0) return ''; const its = byCat[c].slice(0, left); left -= its.length; return `<h2 class="gh">${EMO[c] || ''} ${esc(CATNAME[c])} <small>${byCat[c].length}</small></h2>` + its.map(it => card(it)).join(''); }).join('') + (pool.length > view.lim ? moreBtn(pool.length - view.lim) : ''); CURRENT = cats.flatMap(c => byCat[c]).slice(0, view.lim); }
+  } else {
+    areasEl.hidden = true;
+    const snd = (view.tab === 'vibes' || searching) ? SOUNDS() : [];
+    const newIn = pool.filter(isNew);
+    if (!searching) {
+      const cats = Object.keys(META.sections[view.tab].cats);
+      const cc = {}; pool.forEach(it => cc[it.c] = (cc[it.c] || 0) + 1);
+      const hasSnd = view.tab === 'vibes' && snd.length > 0;
+      if (view.cat !== 'all' && !cc[view.cat] && !(view.cat === 'sounds' && hasSnd) && !(view.cat === 'new' && newIn.length)) view.cat = 'all';
+      $('#chips').innerHTML = chip('all', 'Everything', pool.length, view.cat === 'all') + (newIn.length ? chip('new', '✨ New', newIn.length, view.cat === 'new', 'new') : '') +
+        cats.filter(c => cc[c]).map(c => chip(c, `${EMO[c] || ''} ${esc(CATNAME[c])}`, cc[c], view.cat === c)).join('') + (hasSnd ? chip('sounds', '♪ Saved sounds', snd.length, view.cat === 'sounds') : '');
+      if (view.cat === 'sounds') { sndPool = snd; pool = []; }
+      else if (view.cat === 'new') pool = newIn;
+      else if (view.cat !== 'all') pool = pool.filter(it => it.c === view.cat);
+    } else {
+      $('#chips').innerHTML = `<button type="button" class="chip" data-clear="1" aria-pressed="true">✕ Clear search</button>`;
+      const qt = view.q.split(/[\s,/+&]+/).filter(w => w && !STOP.has(w)); sndPool = qt.length ? snd.filter(a => qt.every(w => termRe(w).test(norm(a.t + ' ' + a.by)))) : [];
+    }
+    if (searching) pool.sort((a, b) => (hits.get(b.id) - hits.get(a.id)) || (isDone(a) - isDone(b))); else pool.sort(order);
+    if (!searching && view.cat === 'all') {
+      mode = 'rows';
+      const cats = Object.keys(META.sections[view.tab].cats);
+      const rows = [];
+      if (newIn.length) rows.push(rowHtml('new', '✨ Just added', pool.filter(isNew)));
+      for (const c of cats) { const its = pool.filter(it => it.c === c); if (its.length) rows.push(rowHtml(c, `${EMO[c] || ''} ${esc(CATNAME[c])}`, its)); }
+      if (view.tab === 'vibes' && snd.length) rows.push(`<section class="row"><div class="row-h"><h2>♪ Saved sounds <small>${snd.length}</small></h2>${snd.length > 6 ? `<button type="button" class="see" data-see="sounds">See all →</button>` : ''}</div><div class="sounds">${snd.slice(0, 6).map(soundRow).join('')}</div></section>`);
+      html = rows.join('');
+      CURRENT = cats.flatMap(c => pool.filter(it => it.c === c).slice(0, ROW));
+    } else if (!searching && view.cat === 'sounds') {
+      html = `<div class="sounds">${sndPool.slice(0, view.lim).map(soundRow).join('')}</div>` + (sndPool.length > view.lim ? moreBtn(sndPool.length - view.lim) : '');
+      CURRENT = [];
+    } else {
+      html = pool.slice(0, view.lim).map(it => card(it)).join('') + (pool.length > view.lim ? moreBtn(pool.length - view.lim) : '');
+      if (searching && sndPool.length) html += `<h2 class="gh">♪ Saved sounds <small>${sndPool.length}</small></h2><div class="sounds">${sndPool.slice(0, 30).map(soundRow).join('')}</div>`;
+      CURRENT = pool.slice(0, view.lim);
+    }
+  }
+  const list = $('#list');
+  list.className = mode === 'rows' ? '' : 'grid';
+  list.innerHTML = html;
+  STROLLPOOL = pool;
+  const q = $('#q').value.trim();
+  $('#count').textContent = searching ? `${pool.length} match${pool.length === 1 ? '' : 'es'}${sndPool.length ? ` + ${sndPool.length} sound${sndPool.length === 1 ? '' : 's'}` : ''} for “${q}”`
+    : view.cat === 'sounds' && view.tab === 'vibes' ? `${sndPool.length} saved sounds`
+    : view.tab === 'spots' ? `${pool.length} spot${pool.length === 1 ? '' : 's'}${view.area !== 'all' ? ' in ' + view.area : ''} · ${pool.filter(isDone).length} visited`
+    : `${pool.length} saved here · ${pool.filter(isDone).length} done`;
+  $('#empty').hidden = !!pool.length || !!sndPool.length;
+  $('#empty').textContent = searching ? 'Nothing matches that yet. Try another word, like “café”, “saree” or “prompt”.' : 'Nothing here with these filters.';
+  document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === view.status));
+  const done = ITEMS.filter(isDone).length;
+  $('#lede').innerHTML = `<b>${ITEMS.length.toLocaleString('en-IN')}</b> saves from ${META.accounts.length} accounts, sorted so you actually do them · <b>${done}</b> done`;
+  $('#qclr').hidden = !q;
+  reveal();
+}
+// cards rise in as they scroll into view (cards already on screen are never hidden)
+let IO = null;
+function reveal() {
+  if (reduce() || !('IntersectionObserver' in window)) return;
+  if (!IO) IO = new IntersectionObserver(es => { for (const e of es) { const el = e.target; if (e.isIntersecting) { if (el.classList.contains('pre')) { el.classList.remove('pre'); el.classList.add('in'); } IO.unobserve(el); } else el.classList.add('pre'); } }, {rootMargin: '0px 0px -30px 0px'});
+  document.querySelectorAll('#list .pc').forEach(el => IO.observe(el));
+}
+
+// ---------- details sheet
+let SHEET_ID = null;
+function openSheet(id) {
+  const it = BYID.get(id); if (!it) return; SHEET_ID = id;
+  const d = isDone(it), st = state[id] || {}, sec = META.sections[it.s];
+  const tags = [...(it.a || []).map(a => '📍 ' + a), ...(it.co || []).map(c => `In “${c}”`), it.o ? 'by ' + it.o : '', ...it.ac.map(a => '@' + a)].filter(Boolean);
+  const idx = CURRENT.findIndex(x => x.id === id);
+  $('#sh').innerHTML = `<div class="sh-hero" style="${tint(it)}"><span class="sh-photo"${photoStyle(it)}>${noPic(it)}</span><button type="button" class="x" data-close aria-label="Close">✕</button></div>
+   <div class="sh-body"><p class="kicker">${EMO[it.c] || ''} ${esc(CATNAME[it.c] || '')} · ${esc(sec ? sec.name : '')}</p>
+    <h2 class="sh-title">${esc(titleOf(it))}</h2>${it.t && it.t !== it.g ? `<p class="sh-sub">${esc(it.t)}</p>` : ''}
+    ${it.p ? `<p class="sh-sub" style="margin-top:6px">📍 ${esc(it.p)}</p>` : ''}
+    <div class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+    <div class="acts"><button type="button" class="pbtn" data-sact="done" aria-pressed="${d}">${d ? '✓ ' : ''}${esc(doneLabel(it))}</button><a class="pbtn hot" href="${igUrl(it)}" target="_blank" rel="noopener">Open on Instagram ↗</a></div>
+    <details ${it.x ? 'open' : ''}><summary>Caption</summary>${it.x ? `<p class="cap">${esc(it.x)}</p>` : `<p class="cap">No caption on this one, so open it on Instagram to see what's inside.</p>`}</details>
+    <label class="lbl" for="note">Your note</label><textarea id="note" data-sact="note" placeholder="When to go, price, who to take, what you learned…">${esc(st.n || '')}</textarea>
+    ${idx >= 0 ? `<div class="sh-nav"><button type="button" data-sact="prev" ${idx <= 0 ? 'disabled' : ''}>← Previous</button><button type="button" data-sact="next" ${idx >= CURRENT.length - 1 ? 'disabled' : ''}>Next →</button></div>` : ''}
+   </div>`;
+  const dlg = $('#sheet'); if (!dlg.open) dlg.showModal();
+  $('#sh').scrollTop = 0;
+}
+$('#sheet').addEventListener('click', e => {
+  if (e.target === e.currentTarget || e.target.closest('[data-close]')) { $('#sheet').close(); return; }
+  const b = e.target.closest('[data-sact]'); if (!b) return;
+  const id = SHEET_ID, idx = CURRENT.findIndex(x => x.id === id);
+  if (b.dataset.sact === 'done') { toggleDone(id); openSheet(id); }
+  else if (b.dataset.sact === 'prev' && idx > 0) openSheet(CURRENT[idx - 1].id);
+  else if (b.dataset.sact === 'next' && idx < CURRENT.length - 1) openSheet(CURRENT[idx + 1].id);
+});
+let nt = null;
+$('#sheet').addEventListener('input', e => {
+  if (e.target.dataset.sact !== 'note') return; const id = SHEET_ID;
+  const s = state[id] = Object.assign({}, state[id]); s.n = e.target.value; saveLocal();
+  clearTimeout(nt); nt = setTimeout(() => persist(id), 900);
+});
+$('#sheet').addEventListener('close', () => render());
+
+// ---------- stroll: one save at a time, instead of doomscrolling
+let STROLLPOOL = [], DECK = [], DI = 0;
+function startStroll() {
+  const base = (STROLLPOOL.length ? STROLLPOOL : ITEMS).filter(it => !isDone(it));
+  DECK = base.slice().sort(() => Math.random() - 0.5).slice(0, 30); DI = 0;
+  if (!DECK.length) { toast('Everything here is done. Nice!'); return; }
+  drawStroll(); $('#stroll').showModal();
+}
+function drawStroll(dir) {
+  const it = DECK[DI]; if (!it) { $('#stroll').close(); toast('That’s the stroll. See you next time!'); return; }
+  const d = isDone(it), st = $('#st');
+  st.setAttribute('style', tint(it));
+  st.innerHTML = `<div class="st-card ${dir ? 'come' : ''}" id="stc">
+    <div class="st-head"><span>${DI + 1} / ${DECK.length}</span><button type="button" data-close aria-label="Close">✕</button></div>
+    <div class="st-photo"${photoStyle(it)}>${noPic(it)}</div>
+    <p class="kicker">${EMO[it.c] || ''} ${esc(CATNAME[it.c] || '')}</p>
+    <h2 class="st-title">${esc(titleOf(it))}</h2>
+    <p class="st-where">${it.a.length ? '📍 ' + esc(it.a.join(', ')) : '@' + esc(it.ac[0])}</p>
+    <div class="st-acts"><button type="button" class="pbtn" data-st="prev" aria-label="Previous" ${DI ? '' : 'disabled'}>←</button><button type="button" class="pbtn" data-st="done" aria-pressed="${d}">${d ? '✓ ' : ''}${esc(doneLabel(it))}</button><a class="pbtn hot" href="${igUrl(it)}" target="_blank" rel="noopener">Open ↗</a><button type="button" class="pbtn" data-st="next">Later →</button></div>
+    <p class="st-hint">Instead of doomscrolling, take a stroll through your saves. Swipe or use ← →.</p></div>`;
+}
+function strollGo(step) {
+  const c = $('#stc'); const nd = DI + step; if (nd < 0) return;
+  if (c && !reduce()) { c.classList.add(step > 0 ? 'go-l' : 'go-r'); setTimeout(() => { DI = nd; drawStroll(step); }, 260); } else { DI = nd; drawStroll(step); }
+}
+$('#stroll').addEventListener('click', e => {
+  if (e.target.closest('[data-close]')) { $('#stroll').close(); return; }
+  const b = e.target.closest('[data-st]'); if (!b) return;
+  if (b.dataset.st === 'next') strollGo(1); else if (b.dataset.st === 'prev') strollGo(-1);
+  else if (b.dataset.st === 'done') { const id = DECK[DI].id; toggleDone(id); if (isDone(BYID.get(id))) { toast('Stamped ✓'); strollGo(1); } else drawStroll(); }
+});
+$('#stroll').addEventListener('keydown', e => { if (e.key === 'ArrowRight') strollGo(1); if (e.key === 'ArrowLeft') strollGo(-1); });
+$('#stroll').addEventListener('close', () => render());
+let sx = null;
+$('#stroll').addEventListener('pointerdown', e => { if (e.target.closest('#stc') && !e.target.closest('button,a')) sx = e.clientX; });
+$('#stroll').addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 70) strollGo(dx < 0 ? 1 : -1); });
+
+// ---------- ticks and notes
+function toggleDone(id) {
+  const s = state[id] = Object.assign({}, state[id]); s.d = !s.d; s.t = Date.now(); saveLocal(); persist(id);
+  const el = document.querySelector(`#list .pc[data-id="${CSS.escape(id)}"]`);
+  if (el) { const it = BYID.get(id), d = !!s.d; el.classList.toggle('done', d); const t = el.querySelector('.tick'); t.setAttribute('aria-pressed', d); t.textContent = (d ? '✓ ' : '') + doneLabel(it); if (d) { el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 500); } }
+}
+const writing = {}, again = {};
+async function persist(id) {
+  saveLocal();
+  if (!col) return;
+  if (writing[id]) { again[id] = true; return; }
+  writing[id] = true;
+  try { const s = state[id] || {}; await col.doc(id).set({d: !!s.d, n: String(s.n || '').slice(0, 3000), t: Date.now()}); }
+  catch (e) { if (e && e.code === 'invalid_argument') { col = null; setFoot('Your ticks are kept on this device only.'); } }
+  writing[id] = false;
+  if (again[id]) { again[id] = false; persist(id); }
+}
+const setFoot = t => { $('#foot').textContent = t + (META ? ` Library pulled from Instagram on ${META.pulled}.` : '') + ' Your personal library, not made by or linked to Instagram.'; };
+async function initDb() {   // only inside Claude: ticks sync across devices there
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    const c = db.collection('data/users/' + uid);
+    c.onSnapshot(snap => {
+      for (const ch of snap.docChanges()) {
+        if (ch.type === 'removed') { delete state[ch.doc.id]; continue; }
+        const d = ch.doc.data() || {}; state[ch.doc.id] = {d: !!d.d, n: String(d.n || ''), t: d.t || 0};
+      }
+      col = c; saveLocal();
+      if (!document.querySelector('dialog[open]')) render();
+      setFoot('Your ticks and notes are private to you and sync across your devices.');
+    }, () => setFoot('Your ticks are kept on this device only.'));
+    col = c;
+  } catch (e) {}
+}
+
+// ---------- new saves from Instagram (the "Get new saves" bookmark hands them over in the address bar)
+const idb = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('saved-sorted', 1); r.onupgradeneeded = () => r.result.createObjectStore('added', {keyPath: 'id'}); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('added', mode), st = t.objectStore('added'); const out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
+  return {all: () => tx('readonly', st => st.getAll()), put: items => tx('readwrite', st => { items.forEach(i => st.put(i)); }), clear: () => tx('readwrite', st => st.clear())};
+})();
+const strip = it => { const o = {}; for (const k in it) if (k[0] !== '_') o[k] = it[k]; return o; };
+function addToLibrary(list) {
+  for (const it of list) { if (BYID.has(it.id)) continue; indexItem(it); ITEMS.push(it); BYID.set(it.id, it); ADDED.add(it.id); }
+}
+async function loadAdded() { try { addToLibrary((await idb.all()) || []); } catch (e) {} }
+function coverColours(dataUrl) {
+  return new Promise(res => {
+    if (!dataUrl) return res(null);
+    const im = new Image();
+    im.onload = () => { try {
+      const c = document.createElement('canvas'); c.width = 6; c.height = 8; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 6, 8);
+      const px = x.getImageData(0, 0, 6, 8).data, avg = (y0, y1) => { let r = 0, g = 0, b = 0, n = 0; for (let y = y0; y < y1; y++) for (let xx = 0; xx < 6; xx++) { const i = (y * 6 + xx) * 4; r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; } return [r / n, g / n, b / n]; };
+      const soft = ([r, g, b], L) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+        if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+        if (s < .1 || l < .06 || l > .96) { h = .07; s = .14; } else s = Math.min(Math.max(s, .3), .6);
+        return `hsl(${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(L * 100)}%)`; };
+      res([soft(avg(0, 4), .84), soft(avg(4, 8), .72)]);
+    } catch (e) { res(null); } };
+    im.onerror = () => res(null); im.src = dataUrl;
+  });
+}
+const PENDING = [];
+let importing = false;
+async function takeHash() {
+  const h = location.hash;
+  if (h.startsWith('#add=')) { PENDING.push(h.slice(5)); history.replaceState(null, '', location.pathname + location.search + '#sync'); showSyncBanner('Adding your new saves…'); }
+  else if (h === '#sync') showSyncBanner('Getting new saves from Instagram… keep this tab open. You can switch back to Instagram.');
+  else { go(h.slice(1)); return; }
+  processPending();
+}
+async function processPending() {
+  if (!READY || importing || !PENDING.length) return;
+  importing = true;
+  try {
+    while (PENDING.length) {
+      const raw = PENDING.shift();
+      let data; try { data = JSON.parse(await gunzip(b64.dec(raw))); } catch (e) { toast('Couldn’t read those saves. Tap Get new saves again.'); continue; }
+      const acct = String(data.acct || ''); if (!/^[A-Za-z0-9._]{1,30}$/.test(acct) || !Array.isArray(data.items)) continue;
+      if (!SORTER) SORTER = makeSorter(await (await fetch('sorter.json')).json());
+      const fresh = [];
+      for (const r of data.items.slice(0, 1200)) {
+        const code = String(r.code || ''); if (!/^[A-Za-z0-9_-]{5,40}$/.test(code) || BYID.has(code)) continue;
+        const th = typeof r.th === 'string' && r.th.startsWith('data:image/jpeg;base64,') && r.th.length < 80000 ? r.th : '';
+        const kind = ['reel', 'carousel', 'photo', 'video'].includes(r.kind) ? r.kind : 'post';
+        const it = SORTER.sortNew({code, kind, cap: String(r.cap || '').slice(0, 4000), acct, th});
+        it.cl = await coverColours(th);
+        fresh.push(it);
+      }
+      if (fresh.length) { try { await idb.put(fresh); } catch (e) {} addToLibrary(fresh); }
+      const sync = JSON.parse(localStorage.getItem(LS_SYNC) || '{}'); sync[acct] = {t: Date.now(), n: fresh.length}; localStorage.setItem(LS_SYNC, JSON.stringify(sync));
+      showSyncBanner(fresh.length ? `Added ${fresh.length} new save${fresh.length === 1 ? '' : 's'} from @${acct} ✓ They're under ✨ New in each tab.` : `@${acct} is all caught up ✓`, true, fresh.length > 0);
+      render();
+    }
+  } finally { importing = false; }
+}
+function showSyncBanner(text, done, offerClaude) {
+  const ai = offerClaude && pendingAI().length ? `<button type="button" id="bannerAI">✨ Sort with Claude</button>` : '';
+  $('#bannerSlot').innerHTML = `<div class="banner" role="status"><span>${esc(text)}</span><span style="display:flex;gap:8px;flex:none">${ai}<button type="button" id="bannerX">${done ? 'OK' : 'Hide'}</button></span></div>`;
+  if (ai) $('#bannerAI').onclick = () => { $('#bannerSlot').innerHTML = ''; openClaude(); };
+  $('#bannerX').onclick = () => { $('#bannerSlot').innerHTML = ''; if (location.hash === '#sync') history.replaceState(null, '', location.pathname + '#' + view.tab); };
+}
+
+// the bookmark itself (runs on instagram.com in your own browser; reads only, never logs in or changes anything)
+function bmMain(LIB, SEED) {
+  if (window.__ssBusy) return;
+  var D = document, W = window;
+  var box = D.createElement('div'), msg = D.createElement('div'), btn = D.createElement('button');
+  box.style.cssText = 'position:fixed;z-index:2147483647;right:16px;bottom:16px;max-width:330px;background:#fffaf3;color:#2a201c;border:2px solid #2a201c;box-shadow:4px 4px 0 #2a201c;border-radius:18px;padding:14px 16px;font:700 14px/1.45 system-ui,-apple-system,sans-serif';
+  btn.style.cssText = 'margin-top:10px;border:0;background:#e2523b;color:#fff;border-radius:999px;padding:8px 16px;font:800 13px system-ui,sans-serif;cursor:pointer';
+  btn.textContent = 'Stop'; box.appendChild(msg); box.appendChild(btn); D.body.appendChild(box);
+  var halt = false; btn.onclick = function () { halt = true; };
+  function say(t, end) { msg.textContent = t; if (end) { btn.textContent = 'Close'; btn.onclick = function () { box.remove(); }; W.__ssBusy = false; } }
+  if (!/(^|\.)instagram\.com$/.test(location.hostname)) { say('Open instagram.com, go to your profile → Saved, then tap “Get new saves” again.', 1); return; }
+  var m = location.pathname.match(/^\/([A-Za-z0-9._]{1,30})\/saved(?:\/([^/]+))?/);
+  if (!m) {
+    var links = D.querySelectorAll('a[href]'), me = null;
+    for (var i = 0; i < links.length; i++) { var h = links[i].getAttribute('href') || '', im = links[i].querySelector('img'); if (/^\/[A-Za-z0-9._]{1,30}\/$/.test(h) && im && /profile/i.test((im.getAttribute('alt') || '') + links[i].textContent)) { me = h; break; } }
+    if (me) { say('Opening your Saved posts… tap “Get new saves” again once they load.', 1); location.href = me + 'saved/all-posts/'; return; }
+    say('Go to your profile → Saved, then tap “Get new saves” again.', 1); return;
+  }
+  var user = m[1]; W.__ssBusy = true;
+  var lib = W.open(LIB + '#sync', 'saved-sorted');
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function codeOf(a) { var x = (a.getAttribute('href') || '').match(/\/(?:p|reel|tv)\/([A-Za-z0-9_-]{5,40})/); return x && x[1]; }
+  function kindOf(a) { var t = '', s = a.querySelectorAll('svg'); for (var i = 0; i < s.length; i++) { t += ' ' + (s[i].getAttribute('aria-label') || '') + ' ' + (s[i].querySelector('title') ? s[i].querySelector('title').textContent : ''); } t = t.toLowerCase();
+    return /reel|clip/.test(t) || /\/reel\//.test(a.getAttribute('href')) ? 'reel' : /carousel/.test(t) ? 'carousel' : /video/.test(t) ? 'video' : 'photo'; }
+  function thumb(img) { try { if (!img || !img.naturalWidth) return ''; var c = D.createElement('canvas'); c.width = 90; c.height = 120; var x = c.getContext('2d'), r = Math.max(90 / img.naturalWidth, 120 / img.naturalHeight), w = img.naturalWidth * r, h = img.naturalHeight * r; x.drawImage(img, (90 - w) / 2, (120 - h) / 2, w, h); return c.toDataURL('image/jpeg', 0.72); } catch (e) { return ''; } }
+  async function gz(s) { var st = new Blob([s]).stream().pipeThrough(new CompressionStream('gzip')), u = new Uint8Array(await new Response(st).arrayBuffer()), b = ''; for (var i = 0; i < u.length; i += 32768) b += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  (async function () {
+    try {
+      if (m[2] !== 'all-posts') {
+        var l = D.querySelector('a[href$="/saved/all-posts/"]');
+        if (l) { l.click(); await sleep(2600); } else { say('Opening All posts… tap “Get new saves” again once it loads.', 1); location.href = '/' + user + '/saved/all-posts/'; return; }
+      }
+      var memKey = '__ss_seen_' + user, mem = [];
+      try { mem = JSON.parse(localStorage.getItem(memKey) || '[]'); } catch (e) {}
+      var known = new Set((SEED[user] || []).concat(mem)), seen = new Set(), order = [], fresh = [], run = 0, idle = 0, steps = 0;
+      function scan() { var n = 0, as = D.querySelectorAll('main a[href*="/p/"], main a[href*="/reel/"]');
+        for (var i = 0; i < as.length; i++) { var a = as[i], c = codeOf(a); if (!c || seen.has(c)) continue; var img = a.querySelector('img'); if (img && !(img.complete && img.naturalWidth)) continue;
+          seen.add(c); order.push(c); n++; if (known.has(c)) { run++; continue; } run = 0;
+          fresh.push({code: c, kind: kindOf(a), cap: ((img && img.getAttribute('alt')) || '').slice(0, 4000), th: thumb(img)}); }
+        return n; }
+      W.scrollTo({top: 0}); await sleep(900);
+      say('Reading the newest saves on @' + user + '…');
+      while (!halt && steps < 90 && fresh.length < 300) {
+        var n = scan(); if (run >= 10) break;
+        idle = n ? 0 : idle + 1; if (idle >= 5) break;
+        say('Reading the newest saves on @' + user + '… ' + fresh.length + ' new so far');
+        W.scrollBy({top: Math.round(innerHeight * 0.8), behavior: 'smooth'});
+        await sleep(1300 + Math.random() * 1000); steps++;
+      }
+      scan();
+      try { localStorage.setItem(memKey, JSON.stringify(order.slice(0, 80))); } catch (e) {}
+      W.scrollTo({top: 0, behavior: 'smooth'});
+      if (!fresh.length) { say('@' + user + ' is all caught up ✓ No new saves since last time.', 1); return; }
+      say('Packing ' + fresh.length + ' new saves…');
+      var urls = [];
+      for (var k = 0; k < fresh.length; k += 120) urls.push(LIB + '#add=' + await gz(JSON.stringify({v: 1, acct: user, items: fresh.slice(k, k + 120)})));
+      var sent = false;
+      try { if (lib && !lib.closed) { for (var j = 0; j < urls.length; j++) { lib.location.replace(urls[j]); await sleep(1800); } sent = true; } } catch (e) {}
+      if (sent) { say('Sent ' + fresh.length + ' new saves from @' + user + ' to your library ✓ Switch account and tap again for the next one.', 1); return; }
+      say(fresh.length + ' new saves are ready. Tap below to add them to your library.');
+      btn.textContent = 'Add to my library'; var idx = 0;
+      btn.onclick = function () { W.open(urls[idx], 'saved-sorted'); idx++; if (idx >= urls.length) say('Added ' + fresh.length + ' new saves from @' + user + ' ✓', 1); else btn.textContent = 'Add the next batch (' + (idx + 1) + '/' + urls.length + ')'; };
+    } catch (e) { say('Something went wrong reading this page. Reload Instagram and tap again.', 1); }
+  })();
+}
+function bookmarkletHref() {
+  const lib = location.origin + location.pathname;
+  const seed = {};
+  for (const a of META.accounts) {
+    const mine = ITEMS.filter(it => ADDED.has(it.id) && it.ac.includes(a)).sort((x, y) => (y.nw || 0) - (x.nw || 0)).slice(0, 20).map(it => it.id);
+    seed[a] = [...mine, ...((META.latest && META.latest[a]) || []).slice(0, 40)];
+  }
+  return 'javascript:' + encodeURIComponent('(' + bmMain.toString() + ')(' + JSON.stringify(lib) + ',' + JSON.stringify(seed) + ')');
+}
+function openSync() {
+  const sync = JSON.parse(localStorage.getItem(LS_SYNC) || '{}');
+  const when = t => { const d = Math.round((Date.now() - t) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
+  $('#syncBx').innerHTML = `<button type="button" class="x" data-close aria-label="Close">✕</button>
+   <h2>Get new saves</h2>
+   <p>One tap per account, in Chrome on your laptop. It reads only your newest saves, stops at ones you already have, scrolls slowly like you would, and changes nothing on Instagram.</p>
+   <p><b>1.</b> Drag this button to your bookmarks bar (once):</p>
+   <p><a class="bmk" id="bmk" href="#" draggable="true">＋ Get new saves · ${esc(siteTag())}</a></p>
+   <ol start="2"><li>Open <b>instagram.com</b>, go to your profile → <b>Saved</b>.</li><li>Tap <b>＋ Get new saves</b> in the bookmarks bar. Your library opens in a tab and the new saves land there, already sorted.</li><li>Switch account with Instagram's own switcher and tap again. Repeat for each account.</li></ol>
+   <p class="note">Your logins never leave Instagram. If a pop-up blocker asks, allow pop-ups for instagram.com. If the library ever moves to a new address, delete the old bookmark and drag this one again.</p>
+   <h3 style="margin:16px 0 0;font:800 16px var(--body)">Last time per account</h3>
+   <ul class="synclist">${META.accounts.filter(a => a !== 'netnuggets').map(a => `<li><span>@${esc(a)}</span><small>${sync[a] ? `${when(sync[a].t)} · ${sync[a].n} new` : 'not yet'}</small></li>`).join('')}</ul>`;
+  const a = $('#bmk'); a.href = bookmarkletHref();
+  a.addEventListener('click', e => { e.preventDefault(); toast('Drag this button onto your bookmarks bar, then use it on Instagram.'); });
+  $('#syncDlg').showModal();
+}
+$('#syncDlg').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close]')) $('#syncDlg').close(); });
+
+// ---------- sort new saves with Claude (the Claude app + whichever account is logged in there)
+const CLAUDE_MAX = 15, CLAUDE_URL_MAX = 7500, CLAUDE_URL = 'https://claude.ai/new?q=';
+let AREAS_RX = null, CLAUDE_JOB = null, CLAUDE_TEXT = '';
+const pendingAI = () => ITEMS.filter(it => ADDED.has(it.id) && !it.ai && (it.x || '').trim()).sort((a, b) => (b.nw || 0) - (a.nw || 0));
+const cutText = (s, n) => Array.from(String(s || '').replace(/\s+/g, ' ').trim()).slice(0, n).join('').replace(/[\uD800-\uDFFF]/g, '');
+const claudeRow = (it, n) => `${it.id} | @${it.ac[0]} | ${KIND[it.k] || 'Post'} | ${cutText(it.x, n)}`;
+const urlLen = t => (CLAUDE_URL + encodeURIComponent(t)).length;
+function claudePrompt(rows) {
+  const cats = Object.values(META.sections).flatMap(v => Object.entries(v.cats).map(([k, n]) => `${k} = ${n}`)).join(' · ');
+  return `Please sort ${rows.length} of my saved Instagram posts for my Mini Saves app.
+
+For each save give:
+- c: one category key from the list below (pick the closest one)
+- g: a 4-7 word summary of what the post actually is, specific and plain (no hashtags, emojis or quotes)
+- a: neighbourhoods or cities it mentions, like ["Bandra"], or [] if none
+
+Category keys: ${cats}
+
+Keep every code exactly as written. Reply with only one JSON code block, like:
+\`\`\`json
+{"CODE": {"c": "eat", "g": "Rooftop Lebanese café in Bandra", "a": ["Bandra"]}}
+\`\`\`
+
+Saves (code | account | type | caption):
+${rows.join('\n')}`;
+}
+// as many saves as fit in one Claude link, because very long links don't open
+function nextClaudeJob() {
+  const all = pendingAI(), job = [], rows = [];
+  for (const it of all) {
+    if (job.length >= CLAUDE_MAX) break;
+    let row = claudeRow(it, 260);
+    if (!job.length) { for (let n = 220; n >= 60 && urlLen(claudePrompt([row])) > CLAUDE_URL_MAX; n -= 40) row = claudeRow(it, n); }
+    else if (urlLen(claudePrompt([...rows, row])) > CLAUDE_URL_MAX) break;
+    job.push(it); rows.push(row);
+  }
+  return {all, job, text: claudePrompt(rows)};
+}
+function openClaude() {
+  const {all, job, text} = nextClaudeJob();
+  if (!job.length) { toast('Nothing new to sort. Claude has done them all ✓'); if ($('#menuDlg').open) $('#menuDlg').close(); return; }
+  CLAUDE_JOB = job; CLAUDE_TEXT = text;
+  $('#menuDlg').setAttribute('aria-label', 'Sort with Claude');
+  $('#menuBx').innerHTML = `<button type="button" class="x" data-close aria-label="Close">✕</button><h2>✨ Sort with Claude</h2>
+   <p>Claude reads the captions of your new saves, puts each one on the right shelf and gives it a 4–7 word summary. It uses your Claude app and whichever account is logged in there.</p>
+   <p class="note">${job.length === all.length ? `${job.length} new save${job.length === 1 ? '' : 's'} to sort` : `${job.length} of your ${all.length} new saves in this round. The rest come next.`}</p>
+   <div class="menu-list"><button type="button" class="pbtn hot" data-c="open">1. Open Claude with the request</button></div>
+   <p style="margin:12px 2px 0">In Claude, tap <b>Send</b>. When it answers, tap the copy button on its code box, then come back here.</p>
+   <p style="margin:6px 2px 0;font-size:14px;color:var(--muted)">If Claude opens with an empty message box, paste into it. The request is already copied.</p>
+   <div class="menu-list"><button type="button" class="pbtn" data-c="paste">2. Paste Claude's answer</button></div>
+   <label class="lbl" for="claudeAns">Or paste the answer here yourself</label><textarea id="claudeAns" spellcheck="false" placeholder='{"Dx…": {"c": "eat", "g": "…", "a": []}}'></textarea>
+   <div class="menu-list"><button type="button" class="pbtn" data-c="apply">Use this answer</button></div>`;
+  if (!$('#menuDlg').open) $('#menuDlg').showModal();
+}
+// copies straight away (no waiting), so Claude can open in the same tap
+function copyNow(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.readOnly = true; ta.setAttribute('aria-hidden', 'true');
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;font-size:16px';
+  ($('#menuDlg').open ? $('#menuBx') : document.body).appendChild(ta);
+  let ok = false;
+  try { ta.focus({preventScroll: true}); ta.select(); ta.setSelectionRange(0, text.length); ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove();
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+  return ok;
+}
+function parseClaude(text) {
+  const s = String(text || ''), fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i), body = fence ? fence[1] : s;
+  const m = body.match(/[[{][\s\S]*[\]}]/); if (!m) return null;
+  for (const t of [m[0], m[0].replace(/,\s*([}\]])/g, '$1'), m[0].replace(/[“”]/g, '"').replace(/,\s*([}\]])/g, '$1')]) {
+    try {
+      let d = JSON.parse(t);
+      if (Array.isArray(d)) { const o = {}; for (const r of d) if (r && (r.code || r.id)) o[r.code || r.id] = r; d = o; }
+      if (d && typeof d === 'object') return d;
+    } catch (e) {}
+  }
+  return null;
+}
+async function applyClaude(text) {
+  if (!String(text || '').trim()) { toast('Paste Claude’s answer first.'); return; }
+  if (CLAUDE_TEXT && String(text).trim().startsWith('Please sort')) { toast('That’s still the request. In Claude, copy its answer first.', 4500); return; }
+  const data = parseClaude(text);
+  if (!data) { toast('Couldn’t read that. Copy Claude’s whole code box and try again.', 4500); return; }
+  if (!AREAS_RX) { try { AREAS_RX = (await (await fetch('sorter.json')).json()).areas.map(([p, d, g]) => [new RegExp(p, 'i'), d, g]); } catch (e) { AREAS_RX = []; } }
+  const byName = {}; for (const [k, n] of Object.entries(CATNAME)) byName[String(n).toLowerCase()] = k;
+  const changed = [];
+  for (const [rawCode, v] of Object.entries(data)) {
+    const code = String(rawCode).trim(), it = BYID.get(code);
+    if (!it || !ADDED.has(code) || !v || typeof v !== 'object') continue;
+    let hit = false;
+    const c = String(v.c || v.category || '').trim(), cat = CATSEC[c] ? c : byName[c.toLowerCase()];
+    if (cat && CATSEC[cat]) { it.c = cat; it.s = CATSEC[cat]; hit = true; }
+    const g = cutText(String(v.g || v.summary || '').replace(/[#*_`"“”]/g, ''), 90).split(' ').slice(0, 9).join(' ');
+    if (g.split(' ').length >= 2) { it.g = g; hit = true; }
+    if (Array.isArray(v.a)) {
+      const found = [];
+      for (const name of v.a.slice(0, 4)) { const m = AREAS_RX.find(([rx]) => rx.test(String(name))); if (m && !found.some(f => f[0] === m[1])) found.push([m[1], m[2]]); }
+      if (found.length) { it.a = found.map(f => f[0]); it.gr = found.map(f => f[1]); }
+    }
+    if (!hit) continue;
+    it.ai = Date.now(); indexItem(it); changed.push(strip(it));
+  }
+  if (!changed.length) { toast('Those codes don’t match your new saves. Is it the answer to this round?', 4500); return; }
+  try { await idb.put(changed); } catch (e) {}
+  SRCH.q = null; render();
+  const left = pendingAI().length;
+  if (left) { toast(`Claude sorted ${changed.length} ✓ ${left} more to go`); openClaude(); }
+  else { $('#menuDlg').close(); toast(`Claude sorted ${changed.length} save${changed.length === 1 ? '' : 's'} ✓`); }
+}
+$('#menuDlg').addEventListener('click', async e => {
+  const b = e.target.closest('[data-c]'); if (!b || !CLAUDE_JOB) return;
+  if (b.dataset.c === 'open') {   // nothing async before window.open, so the browser treats it as your tap
+    copyNow(CLAUDE_TEXT);
+    window.open(CLAUDE_URL + encodeURIComponent(CLAUDE_TEXT), '_blank', 'noopener');
+    b.textContent = '1. Claude opened ✓ Tap to open it again';
+    return;
+  }
+  if (b.dataset.c === 'paste') {
+    let t = ''; try { t = await navigator.clipboard.readText(); } catch (er) {}
+    if (t && t.trim()) { $('#claudeAns').value = t; applyClaude(t); }
+    else { toast('Long-press the box below, choose Paste, then tap Use this answer.', 4500); $('#claudeAns').focus(); }
+  }
+  if (b.dataset.c === 'apply') applyClaude($('#claudeAns').value);
+});
+
+// ---------- backup, devices, theme
+function openMenu() {
+  const th = localStorage.getItem(LS_THEME) || 'auto';
+  $('#menuDlg').setAttribute('aria-label', 'Backup and settings');
+  $('#menuBx').innerHTML = `<button type="button" class="x" data-close aria-label="Close">✕</button><h2>${MODE === 'locked' ? 'Backup &amp; settings' : 'Settings'}</h2>
+   ${MODE === 'locked' ? `<p>Your ticks, notes and new saves live in this browser. Download a backup now and then, and restore it on another device.</p>
+   <div class="menu-list"><button type="button" class="pbtn" data-m="backup">⬇️ Download backup</button><button type="button" class="pbtn" data-m="restore">⬆️ Restore from a backup file</button>
+   <button type="button" class="pbtn" data-m="lock">🔒 Lock this device (forget the passphrase here)</button>
+   <button type="button" class="pbtn" data-m="install">📲 Install as an app on your phone</button>
+   <button type="button" class="pbtn" data-m="sync">＋ Get new saves (on your laptop)</button>
+   <button type="button" class="pbtn" data-m="claude">✨ Sort new saves with Claude${pendingAI().length ? ` (${pendingAI().length} waiting)` : ' (all done ✓)'}</button></div>` : '<p>Your ticks and notes sync across your devices here.</p>'}
+   <h3 style="margin:18px 0 6px;font:800 16px var(--body)">Look</h3>
+   <div class="seg" style="display:inline-flex">${['auto', 'light', 'dark'].map(t => `<button type="button" data-th="${t}" aria-pressed="${th === t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>`;
+  $('#menuDlg').showModal();
+}
+const siteTag = () => (location.hostname.endsWith('.github.io') ? location.pathname.split('/')[1] : location.hostname.split('.')[0]) || 'library';
+// ticks and new saves live only in this browser: remind now and then to keep a backup file
+function nudgeBackup() {
+  if (MODE !== 'locked' || $('#bannerSlot').innerHTML) return;
+  const now = Date.now(), last = +localStorage.getItem(LS_BACKUP) || 0, shown = +localStorage.getItem(LS_NUDGE) || 0;
+  if (now - shown < 3 * 864e5) return;
+  const ticks = Object.values(state).filter(s => (s.t || 0) > last || (!last && s.n)).length;
+  const fresh = ITEMS.filter(it => ADDED.has(it.id) && (it.nw || 0) > last).length, n = ticks + fresh;
+  if (!n || (!last && n < 3) || (last && now - last < 7 * 864e5 && n < 25)) return;
+  try { localStorage.setItem(LS_NUDGE, String(now)); } catch (e) {}
+  const what = [ticks && `${ticks} tick${ticks === 1 ? '' : 's'} or note${ticks === 1 ? '' : 's'}`, fresh && `${fresh} new save${fresh === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
+  $('#bannerSlot').innerHTML = `<div class="banner" role="status"><span>${esc(what)} live only in this browser. Download a backup so you don't lose them.</span><span style="display:flex;gap:8px;flex:none"><button type="button" id="nudgeGo">⬇️ Backup</button><button type="button" id="nudgeX">Later</button></span></div>`;
+  $('#nudgeGo').onclick = () => { $('#bannerSlot').innerHTML = ''; doBackup(); };
+  $('#nudgeX').onclick = () => { $('#bannerSlot').innerHTML = ''; };
+}
+async function doBackup() {
+  const added = ITEMS.filter(it => ADDED.has(it.id)).map(strip);
+  const blob = new Blob([JSON.stringify({app: 'saved-sorted', v: 1, at: new Date().toISOString(), state, added, sync: JSON.parse(localStorage.getItem(LS_SYNC) || '{}')})], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `mini-saves-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove();
+  try { localStorage.setItem(LS_BACKUP, String(Date.now())); } catch (e) {}
+  toast('Backup downloaded');
+}
+$('#restoreFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'saved-sorted') throw 0;
+    for (const [id, s] of Object.entries(d.state || {})) { const cur = state[id]; if (!cur || (s.t || 0) >= (cur.t || 0)) state[id] = s; }
+    saveLocal();
+    const add = (d.added || []).filter(it => it && /^[A-Za-z0-9_-]{5,40}$/.test(it.id) && !BYID.has(it.id) && Array.isArray(it.ac) && Array.isArray(it.a));
+    if (add.length) { try { await idb.put(add); } catch (er) {} addToLibrary(add); }
+    toast(`Restored ✓ ${add.length} new saves and your ticks`); $('#menuDlg').close(); render();
+  } catch (er) { toast('That file isn’t a Mini Saves backup.'); }
+});
+$('#menuDlg').addEventListener('click', e => {
+  if (e.target === e.currentTarget || e.target.closest('[data-close]')) { $('#menuDlg').close(); return; }
+  const t = e.target.closest('[data-th]'); if (t) { localStorage.setItem(LS_THEME, t.dataset.th); applyTheme(); openMenu(); return; }
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  if (b.dataset.m === 'backup') doBackup();
+  if (b.dataset.m === 'restore') $('#restoreFile').click();
+  if (b.dataset.m === 'lock') { localStorage.removeItem(LS_KEY); sessionStorage.removeItem(LS_KEY); location.reload(); }
+  if (b.dataset.m === 'install') { $('#menuDlg').close(); doInstall(); }
+  if (b.dataset.m === 'sync') { $('#menuDlg').close(); openSync(); }
+  if (b.dataset.m === 'claude') openClaude();
+});
+function applyTheme() {
+  const t = localStorage.getItem(LS_THEME) || 'auto';
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.body.classList.toggle('dark-auto', dark);
+  document.querySelector('meta[name=theme-color]').content = dark ? '#16110e' : '#fbf5ec';
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+// ---------- install as a real app (Android: Chrome's own install; iPhone: Add to Home Screen)
+let INSTALL_EVT = null;
+const STANDALONE = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function showInstall() { if (MODE === 'locked' && !STANDALONE() && READY) $('#installBtn').hidden = false; }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; showInstall(); });
+addEventListener('appinstalled', () => { INSTALL_EVT = null; $('#installBtn').hidden = true; toast('Installed ✓ Open Mini Saves from your home screen'); });
+async function doInstall() {
+  if (INSTALL_EVT) {
+    const ev = INSTALL_EVT; INSTALL_EVT = null; ev.prompt();
+    try { const r = await ev.userChoice; if (r.outcome === 'accepted') { $('#installBtn').hidden = true; return; } } catch (e) {}
+    $('#installBtn').hidden = true; return;
+  }
+  const ios = `<ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> (the square with an arrow ↑).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Mini Saves from your home screen and type your passphrase once.</li></ol>`;
+  const android = `<ol><li>Open this page in <b>Chrome</b> (not inside Instagram or WhatsApp).</li><li>Tap <b>⋮</b> at the top right, then <b>Install app</b>. If you see <b>Add to Home screen</b>, tap it and pick <b>Install</b>, not Create shortcut.</li><li>Open Mini Saves from your home screen or app drawer. It opens full screen, like any app.</li></ol>`;
+  $('#menuDlg').setAttribute('aria-label', 'Install on your phone');
+  $('#menuBx').innerHTML = `<button type="button" class="x" data-close aria-label="Close">✕</button><h2>Install on your phone</h2>
+   ${STANDALONE() ? '<p>You’re already using the installed app ✓</p>' : IOS ? ios : android + `<p class="note">On iPhone: Safari → Share → Add to Home Screen.</p>`}
+   <p class="note">Install it from your Netlify address. Pages inside the Claude app can’t be installed.</p>`;
+  if (!$('#menuDlg').open) $('#menuDlg').showModal();
+}
+
+// ---------- events
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; $('#q').value = ''; view.q = ''; view.cat = 'all'; view.lim = LIM; history.replaceState(null, '', '#' + b.dataset.tab); go(b.dataset.tab); window.scrollTo({top: 0}); });
+$('#chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.clear) { $('#q').value = ''; view.q = ''; } else view.cat = b.dataset.cat; view.lim = LIM; render(); });
+$('#areas').addEventListener('click', e => { const g = e.target.closest('[data-grp]'); if (g) { openGroups.add(g.dataset.grp); render(); return; } const b = e.target.closest('[data-area]'); if (!b) return; view.area = b.dataset.area; view.lim = LIM; render(); if (view.area !== 'all') $('#count').scrollIntoView({behavior: reduce() ? 'auto' : 'smooth', block: 'start'}); });
+$('#seg').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; view.status = b.dataset.s; view.lim = LIM; render(); });
+$('#acct').addEventListener('change', e => { view.acct = e.target.value; view.lim = LIM; render(); });
+let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { view.q = norm(e.target.value.trim()); view.lim = LIM; render(); }, 140); });
+$('#qclr').addEventListener('click', () => { $('#q').value = ''; view.q = ''; render(); $('#q').focus(); });
+$('#list').addEventListener('click', e => {
+  if (e.target.closest('[data-claude]')) { openClaude(); return; }
+  const sb = e.target.closest('[data-see]'); if (sb) { view.cat = sb.dataset.see; view.lim = LIM; render(); $('#bar').scrollIntoView({block: 'start'}); return; }
+  const mb = e.target.closest('[data-more]'); if (mb) { view.lim += LIM; render(); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return; const id = b.closest('.pc').dataset.id;
+  if (b.dataset.act === 'done') toggleDone(id); else if (b.dataset.act === 'open') openSheet(id);
+});
+$('#strollBtn').addEventListener('click', startStroll);
+$('#syncBtn').addEventListener('click', openSync);
+$('#menuBtn').addEventListener('click', openMenu);
+$('#installBtn').addEventListener('click', () => doInstall());
+addEventListener('keydown', e => { if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && !document.querySelector('dialog[open]')) { e.preventDefault(); $('#q').focus(); } });
+function go(t) { view.tab = TABS.some(x => x[0] === t) ? t : (view.tab || 'try'); render(); }
+addEventListener('hashchange', takeHash);
+
+// ---------- opening: plain inside Claude, locked (encrypted) on Netlify
+async function deriveKey(pass, info) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64.dec(info.salt), iterations: info.iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, true, ['decrypt']);
+}
+async function checkKey(key, info) { try { const u = b64.dec(info.check); await crypto.subtle.decrypt({name: 'AES-GCM', iv: u.slice(0, 12)}, key, u.slice(12)); return true; } catch (e) { return false; } }
+async function savedKey(info) {
+  const raw = localStorage.getItem(LS_KEY) || sessionStorage.getItem(LS_KEY); if (!raw) return null;
+  try { const k = await crypto.subtle.importKey('raw', b64.dec(raw), 'AES-GCM', true, ['decrypt']); return (await checkKey(k, info)) ? k : null; } catch (e) { return null; }
+}
+function askPass(info) {
+  $('#lock').hidden = false; $('#pass').focus();
+  return new Promise(res => {
+    $('#lockForm').addEventListener('submit', async e => {
+      e.preventDefault(); $('#lockErr').textContent = 'Opening…';
+      const k = await deriveKey($('#pass').value, info);
+      if (!(await checkKey(k, info))) { $('#lockErr').textContent = 'That passphrase doesn’t open this library. Try again.'; return; }
+      const raw = b64.enc(new Uint8Array(await crypto.subtle.exportKey('raw', k)));
+      ($('#remember').checked ? localStorage : sessionStorage).setItem(LS_KEY, raw);
+      $('#lockErr').textContent = ''; $('#lock').hidden = true; res(k);
+    });
+  });
+}
+async function boot() {
+  applyTheme();
+  let info = null;
+  try { const r = await fetch('lock.json', {cache: 'no-store'}); if (r.ok) info = await r.json(); } catch (e) {}
+  let items, meta;
+  if (info) {
+    MODE = 'locked';
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    KEY = (await savedKey(info)) || (await askPass(info));
+    BUILD = info.build || '';
+    const buf = new Uint8Array(await (await fetch(`data.bin?v=${BUILD}`)).arrayBuffer());
+    const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: buf.slice(0, 12)}, KEY, buf.slice(12));
+    ({items, meta} = JSON.parse(await gunzip(new Uint8Array(plain))));
+  } else {
+    [items, meta] = await Promise.all([fetch('items.json').then(r => r.json()), fetch('meta.json').then(r => r.json())]);
+  }
+  META = meta; SPOT = new Set(meta.placeCats);
+  for (const [sec, v] of Object.entries(meta.sections)) for (const c in v.cats) CATSEC[c] = sec;
+  for (const s of Object.values(meta.sections)) Object.assign(CATNAME, s.cats);
+  ITEMS = items.map(indexItem); BYID = new Map(ITEMS.map(it => [it.id, it]));
+  await loadAdded();
+  $('#acct').innerHTML = '<option value="all">All accounts</option>' + meta.accounts.map(a => `<option value="${esc(a)}">@${esc(a)}</option>`).join('');
+  $('#syncBtn').hidden = MODE !== 'locked';
+  if (MODE === 'locked') {
+    if (IOS && !STANDALONE()) $('#installBtn').hidden = false;
+    if (INSTALL_EVT) showInstall();
+  }
+  setFoot(MODE === 'locked' ? 'Locked with your passphrase. Ticks, notes and new saves stay in this browser (Backup in ⋯).' : 'Your ticks and notes are saved on this device.');
+  $('#app').hidden = false; READY = true;
+  if (MODE === 'locked' && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
+  const h = location.hash;
+  if (h.startsWith('#add=') || h === '#sync') { go(view.tab); takeHash(); } else go(h.slice(1));
+  if (MODE === 'plain') initDb(); else if (!h.startsWith('#add=') && h !== '#sync') nudgeBackup();
+}
+boot().catch(e => { $('#app').hidden = false; $('#lede').textContent = 'Couldn’t open your library. Reload the page to try again.'; console.error(e); });
+}
+</script>
+</body>
+</html>
