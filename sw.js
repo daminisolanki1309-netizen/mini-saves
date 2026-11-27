@@ -1,6 +1,6 @@
 // Makes Mini Saves installable and usable offline. Encrypted files are cached as-is (still locked).
 // App updates refresh the small app files only; the big library files are re-downloaded only when the library changes.
-const BUILD = '8ed4d37f59', APPV = 'c0f33ef35b';
+const BUILD = '8ed4d37f59', APPV = 'a0d609b6d1';
 const SHELL = 'ss-shell-' + APPV, DATA = 'ss-data-' + BUILD;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'sorter.json', 'lock.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {

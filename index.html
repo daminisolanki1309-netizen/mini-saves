@@ -184,6 +184,8 @@ textarea:focus{outline:none;border-color:var(--acc)}
 .add-h{margin:14px 0 6px;font:800 14px var(--body);color:var(--muted)}
 .add-cats{display:flex;flex-wrap:wrap;gap:8px}
 .add-cats .chip{min-height:36px;padding:4px 12px;font-size:13.5px}
+.add-more{margin-top:14px}
+.add-more summary{cursor:pointer;font:900 14px var(--body);color:var(--acc);min-height:36px;display:flex;align-items:center;text-transform:none;letter-spacing:0}
 .add-go{position:sticky;bottom:-20px;margin:14px -22px -20px;padding:12px 22px 20px;background:var(--card);border-top:2px solid var(--line)}
 .add-go .pbtn{width:100%;justify-content:center}
 .note a{color:var(--acc);font-weight:900}
@@ -444,7 +446,7 @@ const EMO = {eat: '🍜', shop: '🛍️', trip: '🧳', cook: '🍳', ai: '🤖
   work: '💻', know: '📖', fun: '😂', music: '🎧', aesthetic: '🌸', nostalgia: '📼'};
 const GROUPS = ['Mumbai', 'Around Mumbai', 'India', 'Abroad'];
 const KIND = {reel: 'Reel', carousel: 'Carousel', photo: 'Photo', video: 'Video', post: 'Post'};
-const LS = 'saved-sorted-v1', LS_KEY = 'ss-key-v1', LS_SYNC = 'ss-sync-v1', LS_THEME = 'ss-theme', LS_BACKUP = 'ss-backup-v1', LS_NUDGE = 'ss-nudge-v1', LS_ACCT = 'ss-acct-v1';
+const LS = 'saved-sorted-v1', LS_KEY = 'ss-key-v1', LS_SYNC = 'ss-sync-v1', LS_THEME = 'ss-theme', LS_BACKUP = 'ss-backup-v1', LS_NUDGE = 'ss-nudge-v1', LS_ACCT = 'ss-acct-v1', LS_PICKS = 'ss-picks-v1';
 const NEW_DAYS = 14, LIM = 48, ROW = 12;
 let CATSEC = {}, BUILD = '', ITEMS = [], BYID = new Map(), META = null, SPOT = new Set(), CATNAME = {}, MODE = 'plain', KEY = null, SORTER = null, col = null, READY = false;
 const ADDED = new Set();
@@ -1121,13 +1123,18 @@ function takeShare(raw) {
   if (have) { go(have.s || view.tab); toast('Already in your library ✓'); openSheet(code); return; }
   ADDING = {code, kind, c: null};
   const last = localStorage.getItem(LS_ACCT) || META.accounts[0];
-  const shelves = Object.values(META.sections).map(v => `<h3 class="add-h">${esc(v.name)}</h3><div class="add-cats">${Object.entries(v.cats).map(([c, n]) => `<button type="button" class="chip" data-addcat="${esc(c)}" aria-pressed="false">${EMO[c] || ''} ${esc(n)}</button>`).join('')}</div>`).join('');
+  const chipOf = c => `<button type="button" class="chip" data-addcat="${esc(c)}" aria-pressed="false">${EMO[c] || ''} ${esc(CATNAME[c])}</button>`;
+  const shelves = Object.values(META.sections).map(v => `<h3 class="add-h">${esc(v.name)}</h3><div class="add-cats">${Object.keys(v.cats).map(chipOf).join('')}</div>`).join('');
+  let recent = []; try { recent = JSON.parse(localStorage.getItem(LS_PICKS) || '[]'); } catch (e) {}
+  const counts = {}; for (const x of ITEMS) counts[x.c] = (counts[x.c] || 0) + 1;
+  const picks = [...new Set([...recent, ...Object.keys(CATNAME).sort((a, b) => (counts[b] || 0) - (counts[a] || 0))])].filter(c => CATSEC[c]).slice(0, 8);
   $('#menuDlg').setAttribute('aria-label', 'Add to Mini Saves');
   $('#menuBx').innerHTML = `<button type="button" class="x" data-close aria-label="Close">✕</button><h2>Add to Mini Saves</h2>
    <p class="note">${esc(KIND[kind] || 'Post')} from Instagram · <a href="${igUrl({id: code})}" target="_blank" rel="noopener">open it ↗</a></p>
    <label class="lbl" for="addNote">What is it? (optional)</label>
    <input id="addNote" class="fld" maxlength="80" autocomplete="off" placeholder="e.g. Rooftop café in Bandra">
-   <p class="lbl" style="margin-bottom:0">Which shelf?</p>${shelves}
+   <p class="lbl" style="margin-bottom:8px">Which shelf?</p><div class="add-cats">${picks.map(chipOf).join('')}</div>
+   <details class="add-more"><summary>See all shelves ▾</summary>${shelves}</details>
    <label class="lbl" for="addAcct">Saved on</label>
    <select id="addAcct" style="margin-top:6px">${META.accounts.filter(a => a !== 'netnuggets').map(a => `<option value="${esc(a)}"${a === last ? ' selected' : ''}>@${esc(a)}</option>`).join('')}</select>
    <div class="add-go"><button type="button" class="pbtn hot" data-addgo="1" disabled>Pick a shelf to add it</button></div>`;
@@ -1137,13 +1144,13 @@ $('#menuDlg').addEventListener('click', async e => {
   const cb = e.target.closest('[data-addcat]');
   if (cb && ADDING) {
     ADDING.c = cb.dataset.addcat;
-    $('#menuBx').querySelectorAll('[data-addcat]').forEach(b => b.setAttribute('aria-pressed', String(b === cb)));
+    $('#menuBx').querySelectorAll('[data-addcat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.addcat === ADDING.c)));
     const btn = $('#menuBx [data-addgo]'); btn.disabled = false; btn.textContent = `Add to ${CATNAME[ADDING.c]}`; return;
   }
   if (!e.target.closest('[data-addgo]') || !ADDING || !ADDING.c) return;
   const {code, kind, c} = ADDING; ADDING = null;
   const note = cutText(String($('#addNote').value).replace(/[#*_`"“”<>]/g, ''), 80), acct = $('#addAcct').value;
-  try { localStorage.setItem(LS_ACCT, acct); } catch (er) {}
+  try { localStorage.setItem(LS_ACCT, acct); const r = JSON.parse(localStorage.getItem(LS_PICKS) || '[]').filter(x => x !== c); localStorage.setItem(LS_PICKS, JSON.stringify([c, ...r].slice(0, 4))); } catch (er) {}
   // no caption or picture yet: "Get new saves" fills those in later if you also saved it on Instagram
   const it = {id: code, k: kind, s: CATSEC[c], c, a: [], gr: [], g: note, t: '', p: '', x: '', ac: [acct], co: [], sp: null, o: '', h: '', th: '', nw: Date.now(), ph: 1, mine: 1, gn: note ? 1 : 0};
   if (note) for (const [rx, d, g] of await loadAreas()) if (rx.test(note) && !it.a.includes(d)) { it.a.push(d); it.gr.push(g); }
