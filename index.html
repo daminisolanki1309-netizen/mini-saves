@@ -582,7 +582,7 @@ function chip(id, label, n, on, cls = '') { return `<button type="button" class=
 const SOUNDS = () => (META.audio || []).filter(a => view.acct === 'all' || a.ac === view.acct);
 const soundRow = a => a.id ? `<a href="https://www.instagram.com/reels/audio/${esc(a.id)}/" target="_blank" rel="noopener">♪ ${esc(a.t)} <small>${esc(a.by)} · ${esc(a.d)} · @${esc(a.ac)}</small></a>` : `<a>♪ ${esc(a.t)} <small>${esc(a.by)} · ${esc(a.d)} · @${esc(a.ac)}</small></a>`;
 const moreBtn = left => `<button type="button" class="pbtn moreb" data-more="1">Show ${Math.min(left, LIM)} more <small style="color:var(--muted)">(${left} left)</small></button>`;
-const rowHtml = (key, label, its) => { const ai = key === 'new' && MODE === 'locked' && pendingAI().length > 0; return `<section class="row"><div class="row-h"><h2>${label} <small>${its.length}</small></h2>${ai ? `<button type="button" class="see" data-claude="1">✨ Sort with Claude</button>` : ''}${its.length > 4 ? `<button type="button" class="see${ai ? ' see-x' : ''}" data-see="${esc(key)}"${ai ? ' style="margin-left:0"' : ''}>See all →</button>` : ''}</div>
+const rowHtml = (key, label, its) => { const ai = false; return `<section class="row"><div class="row-h"><h2>${label} <small>${its.length}</small></h2>${ai ? `<button type="button" class="see" data-claude="1">✨ Sort with Claude</button>` : ''}${its.length > 4 ? `<button type="button" class="see${ai ? ' see-x' : ''}" data-see="${esc(key)}"${ai ? ' style="margin-left:0"' : ''}>See all →</button>` : ''}</div>
   <div class="rail">${its.slice(0, ROW).map(it => card(it, true)).join('')}${its.length > ROW ? `<button type="button" class="morecard" data-see="${esc(key)}"><span><b>+${its.length - ROW}</b>See all</span></button>` : ''}</div></section>`; };
 
 function render() {
@@ -812,31 +812,51 @@ function coverColours(dataUrl) {
     im.onerror = () => res(null); im.src = dataUrl;
   });
 }
-const PENDING = [];
+const PENDING = [], LS_INBOX = 'ss-inbox-v1';
+const inbox = () => { try { return JSON.parse(localStorage.getItem(LS_INBOX) || '[]'); } catch (e) { return []; } };
+function stashHash() {
+  const h = location.hash; if (!h.startsWith('#add=')) return false;
+  const a = inbox(); a.push(h.slice(5));
+  try { localStorage.setItem(LS_INBOX, JSON.stringify(a)); } catch (e) { PENDING.push(h.slice(5)); }
+  history.replaceState(null, '', location.pathname + location.search + '#sync'); return true;
+}
+function dropFromInbox(raw) { const a = inbox(), i = a.indexOf(raw); if (i >= 0) { a.splice(i, 1); try { localStorage.setItem(LS_INBOX, JSON.stringify(a)); } catch (e) {} } }
 let importing = false;
 async function takeHash() {
   const h = location.hash;
-  if (h.startsWith('#add=')) { PENDING.push(h.slice(5)); history.replaceState(null, '', location.pathname + location.search + '#sync'); showSyncBanner('Adding your new saves…'); }
+  if (stashHash() || (h === '#sync' && (inbox().length || PENDING.length))) showSyncBanner('Adding your new saves…');
   else if (h === '#sync') showSyncBanner('Getting new saves from Instagram… keep this tab open. You can switch back to Instagram.');
   else { go(h.slice(1)); return; }
   processPending();
 }
+// a save that came in before without its caption (or picture) gets filled in when the bookmark brings it again
+const unfinished = it => ADDED.has(it.id) && (!it.th || (it.k !== 'reel' && !it.nocap && !(it.x || '').trim()));
 async function processPending() {
-  if (!READY || importing || !PENDING.length) return;
+  if (!READY || importing || !(PENDING.length || inbox().length)) return;
   importing = true;
   try {
-    while (PENDING.length) {
-      const raw = PENDING.shift();
+    for (;;) {
+      const fromMem = PENDING.length > 0, raw = fromMem ? PENDING.shift() : inbox()[0]; if (!raw) break;
+      if (!fromMem) dropFromInbox(raw);
       let data; try { data = JSON.parse(await gunzip(b64.dec(raw))); } catch (e) { toast('Couldn’t read those saves. Tap Get new saves again.'); continue; }
       const acct = String(data.acct || ''); if (!/^[A-Za-z0-9._]{1,30}$/.test(acct) || !Array.isArray(data.items)) continue;
       if (!SORTER) SORTER = makeSorter(await (await fetch('sorter.json')).json());
       const fresh = [], filled = [];
       for (const r of data.items.slice(0, 1200)) {
-        const code = String(r.code || ''), old = BYID.get(code); if (!/^[A-Za-z0-9_-]{5,40}$/.test(code) || (old && !old.ph)) continue;
+        const code = String(r.code || ''), old = BYID.get(code); if (!/^[A-Za-z0-9_-]{5,40}$/.test(code) || (old && !old.ph && !unfinished(old))) continue;
         const th = typeof r.th === 'string' && r.th.startsWith('data:image/jpeg;base64,') && r.th.length < 80000 ? r.th : '';
         const kind = ['reel', 'carousel', 'photo', 'video'].includes(r.kind) ? r.kind : 'post';
-        const it = SORTER.sortNew({code, kind, cap: String(r.cap || '').slice(0, 4000), acct, th});
+        const it = SORTER.sortNew({code, kind, cap: String(r.cap || r.alt || '').slice(0, 4000), acct, th});
         it.cl = await coverColours(th);
+        if (old && !old.ph) {   // already here but was missing its caption or picture: fill those in, keep anything you or Claude chose
+          if ((it.x || '').trim() && !(old.x || '').trim()) {
+            Object.assign(old, {x: it.x, t: it.t, o: it.o || old.o, h: it.h, p: old.p || it.p});
+            if (!old.mine && !old.ai) { old.c = it.c; old.s = it.s; old.g = it.g; old.a = it.a; old.gr = it.gr; }
+          }
+          if (th && !old.th) { old.th = th; old.cl = it.cl; }
+          if (r.tc && !(old.x || '').trim()) old.nocap = 1;
+          indexItem(old); filled.push(old); continue;
+        }
         if (old) {   // you shared this one from your phone: it now gets its caption and picture, and keeps your shelf and note
           Object.assign(old, {k: it.k, x: it.x, t: it.t, o: it.o, h: it.h, th: it.th, cl: it.cl, p: old.p || it.p});
           if (!old.gn) old.g = it.g;
@@ -844,12 +864,21 @@ async function processPending() {
           if (!old.ac.includes(acct)) old.ac.push(acct);
           delete old.ph; indexItem(old); filled.push(old); continue;
         }
+        if (r.tc && !(it.x || '').trim()) it.nocap = 1;
         fresh.push(it);
       }
       if (fresh.length || filled.length) { try { await idb.put([...fresh, ...filled.map(strip)]); } catch (e) {} addToLibrary(fresh); }
       const sync = JSON.parse(localStorage.getItem(LS_SYNC) || '{}'); sync[acct] = {t: Date.now(), n: fresh.length}; localStorage.setItem(LS_SYNC, JSON.stringify(sync));
-      showSyncBanner((fresh.length ? `Added ${fresh.length} new save${fresh.length === 1 ? '' : 's'} from @${acct} ✓ They're under ✨ New in each tab.` : `@${acct} is all caught up ✓`) + (filled.length ? ` Filled in ${filled.length} you shared from your phone.` : ''), true, fresh.length + filled.length > 0);
+      const capped = fresh.filter(it => (it.x || '').trim()).length;
+      showSyncBanner((fresh.length ? `Added ${fresh.length} new save${fresh.length === 1 ? '' : 's'} from @${acct}, sorted onto your shelves ✓ Find them under ✨ New.` : `@${acct} is all caught up ✓`) + (filled.length ? ` Filled in details for ${filled.length} you already had.` : '') + (data.v >= 2 ? '' : ' Your “Get new saves” bookmark is an old version that misses saves: open ⋯ → ＋ Get new saves and drag it again.'), true);
+      if (fresh.length) console.info('Mini Saves: added', fresh.length, 'with captions', capped);
       render();
+      if ((fresh.length || filled.length) && claudeKey()) {
+        const head = fresh.length ? `Added ${fresh.length} new save${fresh.length === 1 ? '' : 's'} from @${acct}` : `Filled in ${filled.length} from @${acct}`;
+        showSyncBanner(head + '. Claude is sorting them…');
+        const r = await autoClaude();
+        showSyncBanner(r.err ? head + ', sorted the quick way. ' + r.err : head + `, sorted by Claude ✓ Find them under ✨ New.`, true);
+      }
     }
   } finally { importing = false; }
 }
@@ -862,66 +891,99 @@ function showSyncBanner(text, done, offerClaude) {
 
 // the bookmark itself (runs on instagram.com in your own browser; reads only, never logs in or changes anything)
 function bmMain(LIB, SEED) {
+  // Runs on instagram.com when you click the bookmark. It only reads what your Saved page shows you, at a human pace,
+  // and changes nothing on Instagram. Version 2: reads in the open tab (no pop-up), scrolls until it reaches saves your
+  // library already has, opens posts whose picture has no caption to read it, then takes you to Mini Saves with everything.
   if (window.__ssBusy) return;
-  var D = document, W = window;
+  var D = document, W = window, VER = 2;
   var box = D.createElement('div'), msg = D.createElement('div'), btn = D.createElement('button');
   box.style.cssText = 'position:fixed;z-index:2147483647;right:16px;bottom:16px;max-width:330px;background:#fffaf3;color:#2a201c;border:2px solid #2a201c;box-shadow:4px 4px 0 #2a201c;border-radius:18px;padding:14px 16px;font:700 14px/1.45 system-ui,-apple-system,sans-serif';
   btn.style.cssText = 'margin-top:10px;border:0;background:#e2523b;color:#fff;border-radius:999px;padding:8px 16px;font:800 13px system-ui,sans-serif;cursor:pointer';
   btn.textContent = 'Stop'; box.appendChild(msg); box.appendChild(btn); D.body.appendChild(box);
   var halt = false; btn.onclick = function () { halt = true; };
   function say(t, end) { msg.textContent = t; if (end) { btn.textContent = 'Close'; btn.onclick = function () { box.remove(); }; W.__ssBusy = false; } }
-  if (!/(^|\.)instagram\.com$/.test(location.hostname)) { say('Open instagram.com, go to your profile → Saved, then tap “Get new saves” again.', 1); return; }
-  var m = location.pathname.match(/^\/([A-Za-z0-9._]{1,30})\/saved(?:\/([^/]+))?/);
-  if (!m) {
-    var links = D.querySelectorAll('a[href]'), me = null;
-    for (var i = 0; i < links.length; i++) { var h = links[i].getAttribute('href') || '', im = links[i].querySelector('img'); if (/^\/[A-Za-z0-9._]{1,30}\/$/.test(h) && im && /profile/i.test((im.getAttribute('alt') || '') + links[i].textContent)) { me = h; break; } }
-    if (me) { say('Opening your Saved posts… tap “Get new saves” again once they load.', 1); location.href = me + 'saved/all-posts/'; return; }
-    say('Go to your profile → Saved, then tap “Get new saves” again.', 1); return;
-  }
-  var user = m[1]; W.__ssBusy = true;
-  var lib = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? null : W.open(LIB + '#sync', 'saved-sorted');   // phones: no pop-up pulling you away from Instagram
+  if (!/(^|\.)instagram\.com$/.test(location.hostname)) { say('Open instagram.com, then tap “Get new saves” again.', 1); return; }
+  W.__ssBusy = true;
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function codeOf(a) { var x = (a.getAttribute('href') || '').match(/\/(?:p|reel|tv)\/([A-Za-z0-9_-]{5,40})/); return x && x[1]; }
+  function nap(a, b) { return sleep(a + Math.random() * (b - a)); }
+  async function awake() { var said = false; while (D.hidden && !halt) { if (!said) { say('Paused. Come back to this tab and it carries on.'); said = true; } await sleep(700); } }
+  async function waitFor(fn, ms) { var t = Date.now(); while (Date.now() - t < ms) { var v = fn(); if (v) return v; await sleep(200); } return null; }
+  function codeOf(a) { var x = (a.getAttribute('href') || '').match(/\/(?:p|reels?|tv)\/([A-Za-z0-9_-]{5,40})/); return x && x[1]; }
   function kindOf(a) { var t = '', s = a.querySelectorAll('svg'); for (var i = 0; i < s.length; i++) { t += ' ' + (s[i].getAttribute('aria-label') || '') + ' ' + (s[i].querySelector('title') ? s[i].querySelector('title').textContent : ''); } t = t.toLowerCase();
-    return /reel|clip/.test(t) || /\/reel\//.test(a.getAttribute('href')) ? 'reel' : /carousel/.test(t) ? 'carousel' : /video/.test(t) ? 'video' : 'photo'; }
-  function thumb(img) { try { if (!img || !img.naturalWidth) return ''; var c = D.createElement('canvas'); c.width = 90; c.height = 120; var x = c.getContext('2d'), r = Math.max(90 / img.naturalWidth, 120 / img.naturalHeight), w = img.naturalWidth * r, h = img.naturalHeight * r; x.drawImage(img, (90 - w) / 2, (120 - h) / 2, w, h); return c.toDataURL('image/jpeg', 0.72); } catch (e) { return ''; } }
+    return /reel|clip/.test(t) || /\/reels?\//.test(a.getAttribute('href')) ? 'reel' : /carousel/.test(t) ? 'carousel' : /video/.test(t) ? 'video' : 'photo'; }
+  function picOf(a) { var ims = a.querySelectorAll('img'), best = null; for (var i = 0; i < ims.length; i++) { var w = ims[i].naturalWidth || ims[i].width || 0; if (!best || w > (best.naturalWidth || best.width || 0)) best = ims[i]; } return best; }
+  function thumb(img) { try { if (!img || !img.complete || !img.naturalWidth) return ''; var c = D.createElement('canvas'); c.width = 90; c.height = 120; var x = c.getContext('2d'), r = Math.max(90 / img.naturalWidth, 120 / img.naturalHeight), w = img.naturalWidth * r, h = img.naturalHeight * r; x.drawImage(img, (90 - w) / 2, (120 - h) / 2, w, h); return c.toDataURL('image/jpeg', 0.6); } catch (e) { return ''; } }
+  // Instagram writes its own picture description ("Photo by … May be an image of …") when there's no caption to show
+  function isCaption(t) { t = (t || '').trim(); return t.length > 1 && !/^(photo|video|image|picture)s? (by|shared by)\b/i.test(t) && !/^may be an? (image|video)/i.test(t); }
   async function gz(s) { var st = new Blob([s]).stream().pipeThrough(new CompressionStream('gzip')), u = new Uint8Array(await new Response(st).arrayBuffer()), b = ''; for (var i = 0; i < u.length; i += 32768) b += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function me() { var links = D.querySelectorAll('a[href]'); for (var i = 0; i < links.length; i++) { var h = links[i].getAttribute('href') || '', im = links[i].querySelector('img'); if (/^\/[A-Za-z0-9._]{1,30}\/$/.test(h) && im && /profile/i.test((im.getAttribute('alt') || '') + ' ' + links[i].textContent)) return h.slice(1, -1); } return null; }
+  async function clickTo(sel, until) { var a = await waitFor(function () { return D.querySelector(sel); }, 8000); if (!a) return false; a.click(); return !!(await waitFor(until, 10000)); }
+  function tiles() { return D.querySelectorAll('main a[href*="/p/"], main a[href*="/reel/"]'); }
   (async function () {
     try {
-      if (m[2] !== 'all-posts') {
-        var l = D.querySelector('a[href$="/saved/all-posts/"]');
-        if (l) { l.click(); await sleep(2600); } else { say('Opening All posts… tap “Get new saves” again once it loads.', 1); location.href = '/' + user + '/saved/all-posts/'; return; }
+      // 1. get to Saved → All posts without reloading the page (so this keeps running)
+      var m = location.pathname.match(/^\/([A-Za-z0-9._]{1,30})\/saved(?:\/([^/]+))?/), user = m ? m[1] : me();
+      if (!user) { say('Open your profile on Instagram, then tap “Get new saves” again.', 1); return; }
+      if (!/\/saved\/all-posts\/?$/.test(location.pathname)) {
+        say('Opening your Saved posts…');
+        var there = /\/saved\/?$/.test(location.pathname) || await clickTo('a[href="/' + user + '/"]', function () { return D.querySelector('a[href="/' + user + '/saved/"]'); }) && await clickTo('a[href="/' + user + '/saved/"]', function () { return /\/saved\/?$/.test(location.pathname); });
+        var ok = there && await clickTo('a[href="/' + user + '/saved/all-posts/"]', function () { return /\/saved\/all-posts\/?$/.test(location.pathname) && tiles().length; });
+        if (!ok) { say('Opening All posts… tap “Get new saves” again once your saves show.', 1); location.href = '/' + user + '/saved/all-posts/'; return; }
       }
-      var memKey = '__ss_seen_' + user, mem = [];
-      try { mem = JSON.parse(localStorage.getItem(memKey) || '[]'); } catch (e) {}
-      var known = new Set((SEED[user] || []).concat(mem)), seen = new Set(), order = [], fresh = [], run = 0, idle = 0, steps = 0;
-      function scan() { var n = 0, as = D.querySelectorAll('main a[href*="/p/"], main a[href*="/reel/"]');
-        for (var i = 0; i < as.length; i++) { var a = as[i], c = codeOf(a); if (!c || seen.has(c)) continue; var img = a.querySelector('img'); if (img && !(img.complete && img.naturalWidth)) continue;
-          seen.add(c); order.push(c); n++; if (known.has(c)) { run++; continue; } run = 0;
-          fresh.push({code: c, kind: kindOf(a), cap: ((img && img.getAttribute('alt')) || '').slice(0, 4000), th: thumb(img)}); }
-        return n; }
-      W.scrollTo({top: 0}); await sleep(900);
-      say('Reading the newest saves on @' + user + '…');
-      while (!halt && steps < 90 && fresh.length < 300) {
-        var n = scan(); if (run >= 10) break;
-        idle = n ? 0 : idle + 1; if (idle >= 5) break;
-        say('Reading the newest saves on @' + user + '… ' + fresh.length + ' new so far');
-        W.scrollBy({top: Math.round(innerHeight * 0.8), behavior: 'smooth'});
-        await sleep(1300 + Math.random() * 1000); steps++;
+      await waitFor(function () { return tiles().length; }, 10000);
+      // 2. scroll down until we reach saves your library already has (10 in a row), or the end of the list
+      var memKey = '__ss_done_' + user, mem = [];
+      try { mem = JSON.parse(localStorage.getItem(memKey) || '[]'); localStorage.removeItem('__ss_seen_' + user); } catch (e) {}
+      var known = new Set((SEED[user] || []).concat(mem)), seen = new Map(), order = [], stall = 0;
+      function scan() { var as = tiles();
+        for (var i = 0; i < as.length; i++) { var a = as[i], c = codeOf(a); if (!c) continue; var r = seen.get(c), img = picOf(a);
+          if (!r) { r = {code: c, kind: kindOf(a), cap: '', th: '', old: known.has(c)}; seen.set(c, r); order.push(c); }
+          if (img) { var alt = img.getAttribute('alt') || ''; if (alt.length > r.cap.length) r.cap = alt.slice(0, 2200); if (!r.th) r.th = thumb(img); } } }
+      function atKnown() { var k = 0; for (var i = order.length - 1; i >= 0; i--) { if (!seen.get(order[i]).old) return false; if (++k >= 10) return true; } return false; }
+      function freshList() { return order.map(function (c) { return seen.get(c); }).filter(function (r) { return !r.old; }); }
+      var se = D.scrollingElement || D.documentElement;
+      W.scrollTo(0, 0); await sleep(900);
+      while (!halt) {
+        await awake(); scan();
+        if (atKnown() || order.length >= 1500) break;
+        say('Reading your newest saves on @' + user + '… ' + freshList().length + ' new so far');
+        var count = tiles().length, height = se.scrollHeight;
+        W.scrollTo(0, se.scrollTop + Math.round(innerHeight * 0.85));
+        var grew = await waitFor(function () { return tiles().length > count || se.scrollHeight > height; }, 3500);
+        await nap(450, 1100);
+        if (!grew && se.scrollTop + innerHeight >= se.scrollHeight - 8) { if (++stall >= 4) break; } else stall = 0;
       }
       scan();
-      try { localStorage.setItem(memKey, JSON.stringify(order.slice(0, 80))); } catch (e) {}
-      W.scrollTo({top: 0, behavior: 'smooth'});
-      if (!fresh.length) { say('@' + user + ' is all caught up ✓ No new saves since last time.', 1); return; }
-      say('Packing ' + fresh.length + ' new saves…');
-      var urls = [];
-      for (var k = 0; k < fresh.length; k += 120) urls.push(LIB + '#add=' + await gz(JSON.stringify({v: 1, acct: user, items: fresh.slice(k, k + 120)})));
-      var sent = false;
-      try { if (lib && !lib.closed) { for (var j = 0; j < urls.length; j++) { lib.location.replace(urls[j]); await sleep(1800); } sent = true; } } catch (e) {}
-      if (sent) { say('Sent ' + fresh.length + ' new saves from @' + user + ' to your library ✓ Switch account and tap again for the next one.', 1); return; }
-      say(fresh.length + ' new saves are ready. Tap below to add them to your library.');
-      btn.textContent = 'Add to my library'; var idx = 0;
-      btn.onclick = function () { W.open(urls[idx], 'saved-sorted'); idx++; if (idx >= urls.length) say('Added ' + fresh.length + ' new saves from @' + user + ' ✓', 1); else btn.textContent = 'Add the next batch (' + (idx + 1) + '/' + urls.length + ')'; };
+      var fresh = freshList();
+      if (halt) { say('Stopped. Nothing was added.', 1); return; }
+      if (!fresh.length) { W.scrollTo(0, 0); say('@' + user + ' is all caught up ✓ No new saves since last time.', 1); return; }
+      // 3. pictures that hadn't loaded yet: bring each into view once
+      for (var j = 0; j < fresh.length && !halt; j++) { var r = fresh[j]; if (r.th) continue; var a = D.querySelector('main a[href*="/' + r.code + '/"]'); if (!a) continue;
+        a.scrollIntoView({block: 'center'}); var img = await waitFor(function () { var i = picOf(a); return i && i.complete && i.naturalWidth && i; }, 2500); if (img) r.th = thumb(img); }
+      // 4. posts with no caption on the grid: open each one like you would, read its caption, close it (desktop only)
+      var need = fresh.filter(function (r) { return !isCaption(r.cap); });
+      if (W.innerWidth >= 736) {
+        for (var k = 0; k < need.length && k < 80 && !halt; k++) {
+          await awake(); var q = need[k];
+          say('Reading captions on @' + user + '… ' + (k + 1) + ' of ' + Math.min(need.length, 80));
+          var t = D.querySelector('main a[href*="/' + q.code + '/"]'); if (!t) continue;
+          t.scrollIntoView({block: 'center'}); await nap(300, 600); t.click(); q.tc = 1;
+          var h1 = await waitFor(function () { var dlg = D.querySelector('div[role="dialog"]'), hs = (dlg || D).querySelectorAll('article h1, h1[dir="auto"]'); for (var i = 0; i < hs.length; i++) if (hs[i].textContent.trim()) return hs[i]; return null; }, 6000);
+          if (h1) q.cap = h1.textContent.trim().slice(0, 2200);
+          D.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true}));
+          var closed = await waitFor(function () { return /\/saved\/all-posts\/?$/.test(location.pathname); }, 2500);
+          if (!closed) { var x = D.querySelector('div[role="dialog"] svg[aria-label="Close"]'); if (x) (x.closest('[role="button"],button') || x).dispatchEvent(new MouseEvent('click', {bubbles: true})); if (!(await waitFor(function () { return /\/saved\/all-posts\/?$/.test(location.pathname); }, 2500))) { history.back(); await waitFor(function () { return /\/saved\/all-posts\/?$/.test(location.pathname) && tiles().length; }, 6000); } }
+          await nap(700, 1500);
+        }
+      }
+      // 5. take everything to Mini Saves in this tab
+      fresh = fresh.slice(0, 400);
+      say('Taking ' + fresh.length + ' new saves to Mini Saves…');
+      var items = fresh.map(function (r) { return {code: r.code, kind: r.kind, cap: isCaption(r.cap) ? r.cap : '', alt: isCaption(r.cap) ? '' : r.cap.slice(0, 300), th: r.th, tc: r.tc ? 1 : 0}; });
+      var url = LIB + '#add=' + await gz(JSON.stringify({v: VER, acct: user, items: items}));
+      var done = fresh.filter(function (r) { return r.th && (r.kind === 'reel' || isCaption(r.cap) || r.tc); }).map(function (r) { return r.code; });
+      try { localStorage.setItem(memKey, JSON.stringify(done.concat(mem.filter(function (c) { return done.indexOf(c) < 0; })).slice(0, 1500))); } catch (e) {}
+      W.__ssBusy = false; location.href = url;
     } catch (e) { say('Something went wrong reading this page. Reload Instagram and tap again.', 1); }
   })();
 }
@@ -929,8 +991,9 @@ function bookmarkletHref() {
   const lib = location.origin + location.pathname;
   const seed = {};
   for (const a of META.accounts) {
-    const mine = ITEMS.filter(it => ADDED.has(it.id) && !it.ph && it.ac.includes(a)).sort((x, y) => (y.nw || 0) - (x.nw || 0)).slice(0, 20).map(it => it.id);
-    seed[a] = [...mine, ...((META.latest && META.latest[a]) || []).slice(0, 40)];
+    // saves still missing a caption or picture are left out, so the next run reads them again and fills them in
+    const mine = ITEMS.filter(it => ADDED.has(it.id) && !it.ph && it.ac.includes(a) && !unfinished(it)).sort((x, y) => (y.nw || 0) - (x.nw || 0)).slice(0, 400).map(it => it.id);
+    seed[a] = [...mine, ...((META.latest && META.latest[a]) || [])];
   }
   return 'javascript:' + encodeURIComponent('(' + bmMain.toString() + ')(' + JSON.stringify(lib) + ',' + JSON.stringify(seed) + ')');
 }
@@ -946,9 +1009,9 @@ function openSyncPhone(sync) {
    <li>Name it <b>getsaves</b>. Clear the URL box, paste what you copied, and go back to save.</li></ol>
    ${STANDALONE() ? '<p class="note">Do this part in Chrome, not in the installed app. The app has no ⋮ menu.</p>' : ''}
    <h3 class="add-h">Each time</h3>
-   <ol><li>Open <b>instagram.com</b> in Chrome (not the Instagram app), log in, and go to your profile → <b>Saved</b>.</li>
+   <ol><li>Open <b>instagram.com</b> in Chrome (not the Instagram app) and log in.</li>
    <li>Tap the address bar, type <b>getsaves</b>, and tap the bookmark that shows up.</li>
-   <li>When it says your saves are ready, tap <b>Add to my library</b>.</li>
+   <li>Keep that tab open while it reads. It brings you back here with the new saves added. Captions for photo posts get filled in next time you run it on your laptop.</li>
    <li>For your other accounts, switch account on Instagram and repeat. Leave a few minutes between accounts.</li></ol>
    <h3 style="margin:16px 0 0;font:800 16px var(--body)">Last time per account</h3>
    <ul class="synclist">${META.accounts.filter(a => a !== 'netnuggets').map(a => `<li><span>@${esc(a)}</span><small>${sync[a] ? `${when(sync[a].t)} · ${sync[a].n} new` : 'not yet'}</small></li>`).join('')}</ul>`;
@@ -962,13 +1025,14 @@ function openSync() {
   const when = t => { const d = Math.round((Date.now() - t) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
   $('#syncBx').innerHTML = `<button type="button" class="x" data-close aria-label="Close">✕</button>
    <h2>Get new saves</h2>
-   <p>One tap per account, in Chrome on your laptop. It reads only your newest saves, stops at ones you already have, scrolls slowly like you would, and changes nothing on Instagram.</p>
+   <p>One click per account, in Chrome on your laptop. It reads <b>every</b> new save on that account at a human pace, opens the posts that show no caption on the grid to read it, then brings you back here with them all added and sorted. It never changes anything on Instagram.</p>
+   <p class="note"><b>Have an older ＋ Get new saves bookmark?</b> Delete it and drag this one instead. The old one could stop early and miss saves.</p>
    ${STANDALONE() ? `<p class="note">You're in the installed app window, which has no bookmarks bar. Open this site in a normal Chrome tab to add the button.</p>` : ''}
    <p><b>1.</b> Put this button on your bookmarks bar (once). Can't see the bar? Press <b>Ctrl+Shift+B</b> (<b>⌘+Shift+B</b> on a Mac).</p>
    <p class="bmkrow"><a class="bmk" id="bmk" href="#" draggable="true">＋ Get new saves · ${esc(siteTag())}</a><button type="button" class="pbtn" id="bmkCopy">📋 Can't drag? Copy it</button></p>
    <div id="bmkHelp"></div>
-   <ol start="2"><li>Open <b>instagram.com</b>, go to your profile → <b>Saved</b>.</li><li>Tap <b>＋ Get new saves</b> in the bookmarks bar. Your library opens in a tab and the new saves land there, already sorted.</li><li>Switch account with Instagram's own switcher and tap again. Repeat for each account.</li></ol>
-   <p class="note">Your logins never leave Instagram. If a pop-up blocker asks, allow pop-ups for instagram.com. If the library ever moves to a new address, delete the old bookmark and drag this one again.</p>
+   <ol start="2"><li>Open <b>instagram.com</b> (any page) on the account you want.</li><li>Click <b>＋ Get new saves</b> in the bookmarks bar and keep that tab in front while it reads. A box in the corner shows how far it is. It takes about a minute for 25 new saves.</li><li>It brings you back here with them added and sorted. For another account, go back to Instagram, switch account, and click it again.</li></ol>
+   <p class="note">Your logins never leave Instagram, and saves it brings are kept on this device until they're in your library. If the library ever moves to a new address, delete the old bookmark and drag this one again.</p>
    <p class="note">On your phone: share a post from the Instagram app to <b>Mini Saves</b>, or open <b>＋ Get new saves</b> there for the phone steps.</p>
    <h3 style="margin:16px 0 0;font:800 16px var(--body)">Last time per account</h3>
    <ul class="synclist">${META.accounts.filter(a => a !== 'netnuggets').map(a => `<li><span>@${esc(a)}</span><small>${sync[a] ? `${when(sync[a].t)} · ${sync[a].n} new` : 'not yet'}</small></li>`).join('')}</ul>`;
@@ -1061,11 +1125,7 @@ function parseClaude(text) {
   }
   return null;
 }
-async function applyClaude(text) {
-  if (!String(text || '').trim()) { toast('Paste Claude’s answer first.'); return; }
-  if (CLAUDE_TEXT && String(text).trim().startsWith('Please sort')) { toast('That’s still the request. In Claude, copy its answer first.', 4500); return; }
-  const data = parseClaude(text);
-  if (!data) { toast('Couldn’t read that. Copy Claude’s whole code box and try again.', 4500); return; }
+async function applyClaudeData(data) {
   await loadAreas();
   const byName = {}; for (const [k, n] of Object.entries(CATNAME)) byName[String(n).toLowerCase()] = k;
   const changed = [];
@@ -1085,8 +1145,16 @@ async function applyClaude(text) {
     if (!hit) continue;
     it.ai = Date.now(); indexItem(it); changed.push(strip(it));
   }
-  if (!changed.length) { toast('Those codes don’t match your new saves. Is it the answer to this round?', 4500); return; }
-  try { await idb.put(changed); } catch (e) {}
+  if (changed.length) { try { await idb.put(changed); } catch (e) {} }
+  return changed.length;
+}
+async function applyClaude(text) {
+  if (!String(text || '').trim()) { toast('Paste Claude’s answer first.'); return; }
+  if (CLAUDE_TEXT && String(text).trim().startsWith('Please sort')) { toast('That’s still the request. In Claude, copy its answer first.', 4500); return; }
+  const data = parseClaude(text);
+  if (!data) { toast('Couldn’t read that. Copy Claude’s whole code box and try again.', 4500); return; }
+  const n = await applyClaudeData(data), changed = {length: n};
+  if (!n) { toast('Those codes don’t match your new saves. Is it the answer to this round?', 4500); return; }
   SRCH.q = null; render();
   const left = pendingAI().length;
   if (left) { toast(`Claude sorted ${changed.length} ✓ ${left} more to go`); openClaude(); }
@@ -1158,6 +1226,71 @@ $('#menuDlg').addEventListener('click', async e => {
   addToLibrary([it]); $('#menuDlg').close(); go(it.s); toast(`Added to ${CATNAME[c]} ✓`);
 });
 
+// ---------- Claude sorts new saves automatically (your own Anthropic API key, kept on this device only)
+const LS_CKEY = 'ss-claude-key-v1', CLAUDE_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5'];
+const claudeKey = () => { try { return localStorage.getItem(LS_CKEY) || ''; } catch (e) { return ''; } };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function askClaude(prompt, key) {
+  let last = '';
+  for (const model of CLAUDE_MODELS) {
+    for (let tries = 0; tries < 3; tries++) {
+      let res, j = {};
+      try {
+        res = await fetch('https://api.anthropic.com/v1/messages', {method: 'POST', headers: {'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'},
+          body: JSON.stringify({model, max_tokens: 4000, messages: [{role: 'user', content: prompt}]})});
+        j = await res.json().catch(() => ({}));
+      } catch (e) { last = 'no internet connection'; await wait(2500); continue; }
+      if (res.ok) return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+      last = (j.error && j.error.message) || 'error ' + res.status;
+      if (res.status === 401 || res.status === 403) throw new Error('key');
+      if (res.status === 404 || (res.status === 400 && /model/i.test(last))) break;   // try the next model
+      if (res.status === 429 || res.status >= 500) { await wait(3000 * (tries + 1)); continue; }
+      throw new Error(last);
+    }
+  }
+  throw new Error(last || 'no answer');
+}
+let AUTO_BUSY = false;
+async function autoClaude() {
+  const key = claudeKey(); if (!key || AUTO_BUSY || MODE !== 'locked') return {n: 0};
+  AUTO_BUSY = true; let n = 0;
+  try {
+    for (let round = 0; round < 20; round++) {
+      const job = pendingAI().slice(0, 25); if (!job.length) break;
+      const data = parseClaude(await askClaude(claudePrompt(job.map(it => claudeRow(it, 500))), key));
+      const got = data ? await applyClaudeData(data) : 0; if (!got) break; n += got;
+    }
+    if (n) { SRCH.q = null; render(); }
+    return {n};
+  } catch (e) {
+    const m = String(e.message || e);
+    return {n, err: m === 'key' ? 'Claude didn’t accept your API key. Check it in ⋯ → Claude sorts automatically.' : /credit|balance|billing/i.test(m) ? 'Your Anthropic account has no credit left, so Claude couldn’t sort these.' : 'Claude couldn’t sort just now (' + m.slice(0, 80) + ').'};
+  } finally { AUTO_BUSY = false; }
+}
+function openClaudeAuto() {
+  const key = claudeKey();
+  $('#menuDlg').setAttribute('aria-label', 'Claude sorts automatically');
+  $('#menuBx').innerHTML = `<button type="button" class="x" data-close aria-label="Close">✕</button><h2>Claude sorts automatically</h2>
+   <p>With your own Anthropic API key, Claude sorts every new save and writes its 4–7 word summary the moment it arrives. No copying or pasting. It runs on Claude Haiku and costs well under a rupee per 100 saves, billed to your Anthropic account.</p>
+   ${key ? `<p class="note"><b>On ✓</b> Using the key ending in …${esc(key.slice(-4))} on this device.</p>` : ''}
+   <ol><li>Open <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com → API keys</a> and create a key named <b>Mini Saves</b>. Add a little credit under Billing, and set a monthly limit so it can never cost more than you want.</li><li>Paste the key here and tap <b>Save and test</b>.</li></ol>
+   <input id="ckey" class="fld" type="password" autocomplete="off" spellcheck="false" placeholder="${key ? 'Paste a new key to replace it' : 'sk-ant-…'}">
+   <div class="menu-list"><button type="button" class="pbtn hot" data-ck="save">Save and test</button>${key ? '<button type="button" class="pbtn" data-ck="off">Turn off and forget the key</button>' : ''}</div>
+   <p class="note">The key stays in this browser on this device. It's never sent anywhere except to Anthropic. Add it on each phone or laptop you use.</p>`;
+  if (!$('#menuDlg').open) $('#menuDlg').showModal();
+}
+$('#menuDlg').addEventListener('click', async e => {
+  const b = e.target.closest('[data-ck]'); if (!b) return;
+  if (b.dataset.ck === 'off') { try { localStorage.removeItem(LS_CKEY); } catch (er) {} toast('Turned off. The key is gone from this device.'); openClaudeAuto(); return; }
+  const k = String($('#ckey').value || '').trim() || claudeKey();
+  if (!/^sk-ant-[\w-]{20,}$/.test(k)) { toast('That doesn’t look like an Anthropic API key. It starts with sk-ant-.', 4500); return; }
+  b.disabled = true; b.textContent = 'Testing…';
+  try { await askClaude('Reply with just: OK', k); try { localStorage.setItem(LS_CKEY, k); } catch (er) {} toast('Works ✓ Claude will sort your new saves automatically.', 4500);
+    $('#menuDlg').close();
+    if (pendingAI().length) { showSyncBanner('Claude is sorting your new saves…'); const r = await autoClaude(); showSyncBanner(r.err || `Claude sorted ${r.n} new save${r.n === 1 ? '' : 's'} ✓`, true); }
+  } catch (er) { b.disabled = false; b.textContent = 'Save and test'; toast(er.message === 'key' ? 'Anthropic says that key isn’t valid. Copy it again from the console.' : 'Couldn’t reach Claude: ' + String(er.message).slice(0, 90), 6000); }
+});
+
 // ---------- backup, devices, theme
 function openMenu() {
   const th = localStorage.getItem(LS_THEME) || 'auto';
@@ -1168,7 +1301,8 @@ function openMenu() {
    <button type="button" class="pbtn" data-m="lock">🔒 Lock this device (forget the passphrase here)</button>
    <button type="button" class="pbtn" data-m="install">📲 Install as an app on your phone</button>
    <button type="button" class="pbtn" data-m="sync">＋ Get new saves</button>
-   <button type="button" class="pbtn" data-m="claude">✨ Sort new saves with Claude${pendingAI().length ? ` (${pendingAI().length} waiting)` : ' (all done ✓)'}</button></div>` : '<p>Your ticks and notes sync across your devices here.</p>'}
+   <button type="button" class="pbtn" data-m="claudeauto">🤖 Claude sorts new saves automatically: ${claudeKey() ? 'On' : 'Off'}</button>
+   <button type="button" class="pbtn" data-m="claude">✨ Sort with Claude by copy and paste${pendingAI().length ? ` (${pendingAI().length})` : ''}</button></div>` : '<p>Your ticks and notes sync across your devices here.</p>'}
    <h3 style="margin:18px 0 6px;font:800 16px var(--body)">Look</h3>
    <div class="seg" style="display:inline-flex">${['auto', 'light', 'dark'].map(t => `<button type="button" data-th="${t}" aria-pressed="${th === t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>`;
   $('#menuDlg').showModal();
@@ -1216,6 +1350,7 @@ $('#menuDlg').addEventListener('click', e => {
   if (b.dataset.m === 'install') { $('#menuDlg').close(); doInstall(); }
   if (b.dataset.m === 'sync') { $('#menuDlg').close(); openSync(); }
   if (b.dataset.m === 'claude') openClaude();
+  if (b.dataset.m === 'claudeauto') openClaudeAuto();
 });
 function applyTheme() {
   const t = localStorage.getItem(LS_THEME) || 'auto';
@@ -1326,8 +1461,11 @@ async function boot() {
   if (MODE === 'locked' && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
   const h = location.hash;
   if (h.startsWith('#add=') || h === '#sync') { go(view.tab); takeHash(); } else go(h.slice(1));
+  if (MODE !== 'plain' && !h.startsWith('#add=') && h !== '#sync' && inbox().length) { showSyncBanner('Adding your new saves…'); processPending(); }
+  else if (MODE === 'locked' && claudeKey() && pendingAI().length && !h.startsWith('#add=') && h !== '#sync') autoClaude().then(r => { if (r.n) toast(`Claude sorted ${r.n} waiting save${r.n === 1 ? '' : 's'} ✓`); });
   if (MODE === 'plain') initDb(); else if (SHARED) takeShare(SHARED); else if (!h.startsWith('#add=') && h !== '#sync') nudgeBackup();
 }
+stashHash();
 boot().catch(e => { $('#app').hidden = false; $('#lede').textContent = 'Couldn’t open your library. Reload the page to try again.'; console.error(e); });
 }
 </script>
