@@ -448,7 +448,7 @@ const GROUPS = ['Mumbai', 'Around Mumbai', 'India', 'Abroad'];
 const KIND = {reel: 'Reel', carousel: 'Carousel', photo: 'Photo', video: 'Video', post: 'Post'};
 const LS = 'saved-sorted-v1', LS_KEY = 'ss-key-v1', LS_SYNC = 'ss-sync-v1', LS_THEME = 'ss-theme', LS_BACKUP = 'ss-backup-v1', LS_NUDGE = 'ss-nudge-v1', LS_ACCT = 'ss-acct-v1', LS_PICKS = 'ss-picks-v1';
 const NEW_DAYS = 14, LIM = 48, ROW = 12;
-let CATSEC = {}, BUILD = '', ITEMS = [], BYID = new Map(), META = null, SPOT = new Set(), CATNAME = {}, MODE = 'plain', KEY = null, SORTER = null, col = null, READY = false;
+let CATSEC = {}, FILES = {}, BUILD = '', ITEMS = [], BYID = new Map(), META = null, SPOT = new Set(), CATNAME = {}, MODE = 'plain', KEY = null, SORTER = null, col = null, READY = false;
 const ADDED = new Set();
 let state = {}; try { state = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { state = {}; }
 const view = {tab: 'try', cat: 'all', area: 'all', status: 'all', acct: 'all', q: '', lim: LIM};
@@ -477,7 +477,7 @@ function sprUrl(i) {
 }
 async function loadSprite(i) {
   try {
-    const buf = new Uint8Array(await (await fetch(`t${i}.bin?v=${BUILD}`)).arrayBuffer());
+    const buf = new Uint8Array(await (await fetch(`t${i}.bin?v=${(FILES.t && FILES.t[i]) || BUILD}`)).arrayBuffer());
     const jpg = await crypto.subtle.decrypt({name: 'AES-GCM', iv: buf.slice(0, 12)}, KEY, buf.slice(12));
     const url = URL.createObjectURL(new Blob([jpg], {type: 'image/jpeg'}));
     SPR[i] = url;
@@ -1301,8 +1301,7 @@ function openMenu() {
    <button type="button" class="pbtn" data-m="lock">🔒 Lock this device (forget the passphrase here)</button>
    <button type="button" class="pbtn" data-m="install">📲 Install as an app on your phone</button>
    <button type="button" class="pbtn" data-m="sync">＋ Get new saves</button>
-   <button type="button" class="pbtn" data-m="claudeauto">🤖 Claude sorts new saves automatically: ${claudeKey() ? 'On' : 'Off'}</button>
-   <button type="button" class="pbtn" data-m="claude">✨ Sort with Claude by copy and paste${pendingAI().length ? ` (${pendingAI().length})` : ''}</button></div>` : '<p>Your ticks and notes sync across your devices here.</p>'}
+</div>` : '<p>Your ticks and notes sync across your devices here.</p>'}
    <h3 style="margin:18px 0 6px;font:800 16px var(--body)">Look</h3>
    <div class="seg" style="display:inline-flex">${['auto', 'light', 'dark'].map(t => `<button type="button" data-th="${t}" aria-pressed="${th === t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>`;
   $('#menuDlg').showModal();
@@ -1438,8 +1437,8 @@ async function boot() {
     MODE = 'locked';
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     KEY = (await savedKey(info)) || (await askPass(info));
-    BUILD = info.build || '';
-    const buf = new Uint8Array(await (await fetch(`data.bin?v=${BUILD}`)).arrayBuffer());
+    BUILD = info.build || ''; FILES = info.files || {};
+    const buf = new Uint8Array(await (await fetch(`data.bin?v=${FILES.data || BUILD}`)).arrayBuffer());
     const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: buf.slice(0, 12)}, KEY, buf.slice(12));
     ({items, meta} = JSON.parse(await gunzip(new Uint8Array(plain))));
   } else {

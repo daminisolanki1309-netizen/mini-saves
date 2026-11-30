@@ -1,7 +1,7 @@
 // Makes Mini Saves installable and usable offline. Encrypted files are cached as-is (still locked).
 // App updates refresh the small app files only; the big library files are re-downloaded only when the library changes.
-const BUILD = '8ed4d37f59', APPV = '44f77c251e';
-const SHELL = 'ss-shell-' + APPV, DATA = 'ss-data-' + BUILD;
+const BUILD = '3c30c3e0e4', APPV = '603d1ce442';
+const SHELL = 'ss-shell-' + APPV, DATA = 'ss-data';   // each locked file's address carries its own version
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'sorter.json', 'lock.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -15,7 +15,9 @@ self.addEventListener('fetch', e => {
   if (/\.bin$/.test(url.pathname) && url.searchParams.has('v')) {        // versioned encrypted data: cache first
     e.respondWith(caches.open(DATA).then(async c => {
       const hit = await c.match(req); if (hit) return hit;
-      const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res;
+      const res = await fetch(req);
+      if (res.ok) { await c.put(req, res.clone()); for (const k of await c.keys()) { const u = new URL(k.url); if (u.pathname === url.pathname && u.search !== url.search) c.delete(k); } }
+      return res;
     }));
     return;
   }
